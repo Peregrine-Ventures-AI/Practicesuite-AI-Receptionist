@@ -117,6 +117,11 @@ class CallRecord(CallAnalysis):
     practice_id: Optional[str] = None
     contact_id: Optional[str] = None
     assigned_to: Optional[str] = None
+    answered: bool = True
+    source_provider: str = "simulated"
+    tags: List[str] = Field(default_factory=list)
+    internal_notes: Optional[str] = None
+    reviewed: bool = False
 
 
 # ---------------- Phase 1: Auth, Practices, Contacts, Audit ----------------
@@ -247,3 +252,104 @@ class ContactMatchResponse(BaseModel):
     match_type: Literal["existing_client", "lead", "supplier", "unknown"]
     matched_on: Optional[Literal["phone", "email", "name"]] = None
     contact: Optional[Contact] = None
+
+
+# ---------------- Phase 2: Calls inbox, Tasks, Notifications ----------------
+
+class CallUpdate(BaseModel):
+    summary: Optional[str] = None
+    internal_notes: Optional[str] = None
+    reviewed: Optional[bool] = None
+    assigned_to: Optional[str] = None
+    tags: Optional[List[str]] = None
+    contact_id: Optional[str] = None
+
+
+class CallInboxItem(CallRecord):
+    open_tasks_count: int = 0
+    contact_name: Optional[str] = None
+    contact_type: Optional[str] = None
+    assigned_to_name: Optional[str] = None
+
+
+class CallListResponse(BaseModel):
+    items: List[CallInboxItem]
+    total: int
+    page: int
+    pages: int
+
+
+TaskStatus = Literal["new", "assigned", "in_progress", "waiting_on_client",
+                     "waiting_on_staff", "completed", "closed", "cancelled"]
+
+
+class TaskBase(BaseModel):
+    title: str = Field(min_length=1)
+    description: Optional[str] = None
+    action_type: Optional[str] = None
+    contact_id: Optional[str] = None
+    source_call_id: Optional[str] = None
+    assigned_to: Optional[str] = None
+    due_date: Optional[str] = None  # ISO date (YYYY-MM-DD)
+    priority: Priority = Priority.normal
+    status: TaskStatus = "new"
+    tags: List[str] = Field(default_factory=list)
+    internal_notes: Optional[str] = None
+
+
+class TaskCreate(TaskBase):
+    pass
+
+
+class TaskUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    action_type: Optional[str] = None
+    contact_id: Optional[str] = None
+    assigned_to: Optional[str] = None
+    due_date: Optional[str] = None
+    priority: Optional[Priority] = None
+    status: Optional[TaskStatus] = None
+    tags: Optional[List[str]] = None
+    internal_notes: Optional[str] = None
+
+
+class Task(TaskBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: Optional[str] = None
+    created_by: Optional[str] = None
+    completion_date: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class TaskListResponse(BaseModel):
+    items: List[Task]
+    total: int
+    page: int
+    pages: int
+
+
+class SimulateCallResponse(BaseModel):
+    call: CallRecord
+    tasks: List[Task]
+
+
+class Notification(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    user_id: str
+    practice_id: Optional[str] = None
+    type: str
+    title: str
+    body: str = ""
+    entity_type: Optional[str] = None
+    entity_id: Optional[str] = None
+    read: bool = False
+    created_at: datetime
+
+
+class NotificationListResponse(BaseModel):
+    items: List[Notification]
+    unread_count: int

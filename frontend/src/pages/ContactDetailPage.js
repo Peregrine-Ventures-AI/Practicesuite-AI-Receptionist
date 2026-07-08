@@ -60,7 +60,7 @@ export default function ContactDetailPage() {
           setAccountant(r.data.find((u) => u.id === data.assigned_accountant_id) || null)
         ).catch(() => {});
       }
-      api.get("/calls", { params: { contact_id: id } }).then((r) => setCalls(r.data)).catch(() => setCalls([]));
+      api.get("/calls", { params: { contact_id: id, limit: 20 } }).then((r) => setCalls(r.data.items)).catch(() => setCalls([]));
     } catch (e) {
       setNotFound(true);
     }

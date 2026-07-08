@@ -6,6 +6,7 @@ import {
   MagnifyingGlass, SignOut, CaretDown, Waveform,
 } from "@phosphor-icons/react";
 import { useAuth, ADMIN_ROLES, ROLE_LABELS } from "../context/AuthContext";
+import { NotificationsBell } from "./NotificationsBell";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -94,7 +95,9 @@ export const AppShell = () => {
               className="h-9 w-full rounded-md border border-zinc-800 bg-zinc-900 pl-9 pr-3 text-sm text-zinc-300 placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none disabled:cursor-not-allowed"
             />
           </div>
-          <DropdownMenu>
+          <div className="flex items-center gap-2">
+            <NotificationsBell />
+            <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 data-testid="user-menu-trigger"
@@ -127,6 +130,7 @@ export const AppShell = () => {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         </header>
 
         <main className="min-w-0 flex-1 animate-in fade-in duration-300">

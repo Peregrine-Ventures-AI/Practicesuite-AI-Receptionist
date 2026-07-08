@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from auth import hash_password, verify_password
 from contact_matching import prepare_contact_derived_fields, find_contact_match
+from task_engine import DEFAULT_TASK_ROUTING
 
 logger = logging.getLogger(__name__)
 
@@ -134,8 +135,12 @@ async def seed_all(db):
     practice = await db.practices.find_one({"name": PRACTICE["name"]})
     if not practice:
         practice = {"id": str(uuid.uuid4()), **PRACTICE, "created_at": now}
+        practice["settings"] = {**practice["settings"], "task_routing": DEFAULT_TASK_ROUTING}
         await db.practices.insert_one(dict(practice))
         logger.info("Seeded practice %s", practice["id"])
+    elif "task_routing" not in (practice.get("settings") or {}):
+        await db.practices.update_one(
+            {"id": practice["id"]}, {"$set": {"settings.task_routing": DEFAULT_TASK_ROUTING}})
     practice_id = practice["id"]
 
     # 2. Users (upsert; refresh hash if password changed)

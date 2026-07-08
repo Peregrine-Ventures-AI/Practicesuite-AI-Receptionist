@@ -6,6 +6,10 @@ import { AppShell } from "@/components/AppShell";
 import LoginPage from "@/pages/LoginPage";
 import ContactsPage from "@/pages/ContactsPage";
 import ContactDetailPage from "@/pages/ContactDetailPage";
+import DashboardPage from "@/pages/DashboardPage";
+import CallsPage from "@/pages/CallsPage";
+import CallDetailPage from "@/pages/CallDetailPage";
+import TasksPage from "@/pages/TasksPage";
 import ComingSoon from "@/pages/ComingSoon";
 
 const Protected = () => {
@@ -28,9 +32,10 @@ function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route element={<Protected />}>
-            <Route path="/" element={<ComingSoon title="Dashboard" note="Live call metrics and practice insights arrive in a later phase." />} />
-            <Route path="/calls" element={<ComingSoon title="Calls" note="The call log and Simulate Incoming Call arrive in Phase 2." />} />
-            <Route path="/tasks" element={<ComingSoon title="Tasks" />} />
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/calls" element={<CallsPage />} />
+            <Route path="/calls/:id" element={<CallDetailPage />} />
+            <Route path="/tasks" element={<TasksPage />} />
             <Route path="/appointments" element={<ComingSoon title="Appointments" />} />
             <Route path="/calendar" element={<ComingSoon title="Calendar" />} />
             <Route path="/contacts" element={<ContactsPage />} />

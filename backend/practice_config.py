@@ -19,10 +19,17 @@ class PracticeConfig(BaseModel):
     services: List[str]
     staff: List[StaffMember]
     terminology_note: str = ""
+    greeting: str = ""
+    ai_name: str = ""
 
     def to_prompt_block(self) -> str:
         staff_lines = "\n".join(f"  - {s.name} ({s.role})" for s in self.staff)
         services = ", ".join(self.services)
+        extras = ""
+        if self.ai_name:
+            extras += f"\n- The AI receptionist's name is {self.ai_name}."
+        if self.greeting:
+            extras += f"\n- Standard greeting: \"{self.greeting}\""
         return (
             f"PRACTICE DETAILS:\n"
             f"- Practice name: {self.name}\n"
@@ -30,7 +37,7 @@ class PracticeConfig(BaseModel):
             f"- Office hours: {self.hours}\n"
             f"- Services offered: {services}\n"
             f"- Staff:\n{staff_lines}\n"
-            f"- {self.terminology_note}"
+            f"- {self.terminology_note}{extras}"
         )
 
 

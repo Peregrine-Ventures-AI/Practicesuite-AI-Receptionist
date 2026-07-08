@@ -53,10 +53,11 @@ class CallSimulationPipeline:
         self.model = model
         self.practice = practice
 
-    def _system_message(self) -> str:
+    def _system_message(self, practice: PracticeConfig = None) -> str:
+        p = practice or self.practice
         return f"""You simulate realistic phone calls to an Australian accounting practice and produce structured analysis of them.
 
-{self.practice.to_prompt_block()}
+{p.to_prompt_block()}
 
 THE AI RECEPTIONIST PERSONA (the "AI" speaker in the transcript):
 - Warm, professional, efficient. Answers as "KV Tax & Accounting".
@@ -89,11 +90,11 @@ SCENARIO: {req.scenario}
 Return ONLY a raw JSON object matching this schema:
 {JSON_SCHEMA_SPEC}"""
 
-    async def _call_llm(self, user_prompt: str) -> str:
+    async def _call_llm(self, user_prompt: str, practice: PracticeConfig = None) -> str:
         chat = LlmChat(
             api_key=self.api_key,
             session_id=f"call-sim-{uuid.uuid4()}",
-            system_message=self._system_message(),
+            system_message=self._system_message(practice),
         ).with_model(self.provider, self.model)
         response = await chat.send_message(UserMessage(text=user_prompt))
         return response if isinstance(response, str) else str(response)
@@ -113,8 +114,9 @@ Return ONLY a raw JSON object matching this schema:
             text = text[start:end + 1]
         return json.loads(text)
 
-    async def simulate(self, req: SimulateCallRequest) -> CallAnalysis:
-        """Run the simulation. Retries once on malformed LLM output."""
+    async def simulate(self, req: SimulateCallRequest, practice: PracticeConfig = None) -> CallAnalysis:
+        """Run the simulation. Retries once on malformed LLM output.
+        `practice` overrides the static default (fed from the DB per-call)."""
         prompt = self._build_user_prompt(req)
         last_error = None
         for attempt in range(2):
@@ -127,7 +129,7 @@ Return ONLY a raw JSON object matching this schema:
                     f"matching the schema. No markdown fences, no extra text."
                 )
             try:
-                raw = await self._call_llm(current_prompt)
+                raw = await self._call_llm(current_prompt, practice)
                 data = self._extract_json(raw)
                 return CallAnalysis.model_validate(data)
             except (json.JSONDecodeError, ValueError, ValidationError) as e:

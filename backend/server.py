@@ -17,6 +17,9 @@ from routes_users import router as users_router  # noqa: E402
 from routes_practices import router as practices_router  # noqa: E402
 from routes_contacts import router as contacts_router  # noqa: E402
 from routes_calls import router as calls_router  # noqa: E402
+from routes_tasks import router as tasks_router  # noqa: E402
+from routes_notifications import router as notifications_router  # noqa: E402
+from routes_dashboard import router as dashboard_router  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,6 +47,9 @@ api_router.include_router(users_router)
 api_router.include_router(practices_router)
 api_router.include_router(contacts_router)
 api_router.include_router(calls_router)
+api_router.include_router(tasks_router)
+api_router.include_router(notifications_router)
+api_router.include_router(dashboard_router)
 
 app.include_router(api_router)
 
@@ -64,6 +70,9 @@ async def startup():
     await db.contacts.create_index([("practice_id", 1), ("phone_normalized", 1)])
     await db.calls.create_index([("practice_id", 1), ("created_at", -1)])
     await db.audit_logs.create_index([("practice_id", 1), ("timestamp", -1)])
+    await db.tasks.create_index([("practice_id", 1), ("status", 1)])
+    await db.tasks.create_index("source_call_id")
+    await db.notifications.create_index([("user_id", 1), ("read", 1), ("created_at", -1)])
     await seed_all(db)
 
 
