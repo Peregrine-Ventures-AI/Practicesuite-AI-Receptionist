@@ -10,6 +10,8 @@ import DashboardPage from "@/pages/DashboardPage";
 import CallsPage from "@/pages/CallsPage";
 import CallDetailPage from "@/pages/CallDetailPage";
 import TasksPage from "@/pages/TasksPage";
+import AppointmentsPage from "@/pages/AppointmentsPage";
+import AppointmentSettingsPage from "@/pages/AppointmentSettingsPage";
 import ComingSoon from "@/pages/ComingSoon";
 
 const Protected = () => {
@@ -36,8 +38,9 @@ function App() {
             <Route path="/calls" element={<CallsPage />} />
             <Route path="/calls/:id" element={<CallDetailPage />} />
             <Route path="/tasks" element={<TasksPage />} />
-            <Route path="/appointments" element={<ComingSoon title="Appointments" />} />
-            <Route path="/calendar" element={<ComingSoon title="Calendar" />} />
+            <Route path="/appointments" element={<AppointmentsPage />} />
+            <Route path="/appointments/settings" element={<AppointmentSettingsPage />} />
+            <Route path="/calendar" element={<AppointmentsPage />} />
             <Route path="/contacts" element={<ContactsPage />} />
             <Route path="/contacts/:id" element={<ContactDetailPage />} />
             <Route path="/knowledge-base" element={<ComingSoon title="Knowledge Base" />} />

@@ -40,7 +40,8 @@ JSON_SCHEMA_SPEC = """{
   "suggested_actions": [{
     "action_type": "callback" | "send_email" | "review_tax_question" | "follow_up_invoice" | "request_documents" | "book_appointment" | "escalate_to_accountant" | "update_client_record" | "review_urgent",
     "title": "string", "priority": "low" | "normal" | "high" | "urgent", "notes": "string"
-  }]
+  }],
+  "booked_slot_id": "slot_1" | null       // id of the offered slot actually booked during the call (only from the provided list), else null
 }"""
 
 
@@ -75,18 +76,19 @@ OUTPUT RULES:
 - The JSON must match the schema exactly (correct enum values, correct types).
 - The transcript must be a natural, realistic multi-turn phone conversation of 8 to 20 turns, alternating naturally, starting with the AI's greeting."""
 
-    def _build_user_prompt(self, req: SimulateCallRequest) -> str:
+    def _build_user_prompt(self, req: SimulateCallRequest, extra_context: str = None) -> str:
         caller_bits = []
         if req.caller_name:
             caller_bits.append(f"Caller name: {req.caller_name}")
         if req.caller_phone:
             caller_bits.append(f"Caller phone: {req.caller_phone}")
         caller_info = "\n".join(caller_bits) if caller_bits else "Caller identity: not provided (the AI should ask for it)."
+        extra_block = f"\n{extra_context}\n" if extra_context else ""
         return f"""Simulate this {req.direction} phone call scenario and analyse it:
 
 SCENARIO: {req.scenario}
 {caller_info}
-
+{extra_block}
 Return ONLY a raw JSON object matching this schema:
 {JSON_SCHEMA_SPEC}"""
 
@@ -114,10 +116,12 @@ Return ONLY a raw JSON object matching this schema:
             text = text[start:end + 1]
         return json.loads(text)
 
-    async def simulate(self, req: SimulateCallRequest, practice: PracticeConfig = None) -> CallAnalysis:
+    async def simulate(self, req: SimulateCallRequest, practice: PracticeConfig = None,
+                       extra_context: str = None) -> CallAnalysis:
         """Run the simulation. Retries once on malformed LLM output.
-        `practice` overrides the static default (fed from the DB per-call)."""
-        prompt = self._build_user_prompt(req)
+        `practice` overrides the static default (fed from the DB per-call).
+        `extra_context` injects request-scoped context (e.g. real appointment slots)."""
+        prompt = self._build_user_prompt(req, extra_context)
         last_error = None
         for attempt in range(2):
             if attempt == 0:

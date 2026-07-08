@@ -20,6 +20,8 @@ from routes_calls import router as calls_router  # noqa: E402
 from routes_tasks import router as tasks_router  # noqa: E402
 from routes_notifications import router as notifications_router  # noqa: E402
 from routes_dashboard import router as dashboard_router  # noqa: E402
+from routes_appointments import router as appointments_router  # noqa: E402
+from routes_calendar import router as calendar_router  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -50,6 +52,8 @@ api_router.include_router(calls_router)
 api_router.include_router(tasks_router)
 api_router.include_router(notifications_router)
 api_router.include_router(dashboard_router)
+api_router.include_router(appointments_router)
+api_router.include_router(calendar_router)
 
 app.include_router(api_router)
 
@@ -73,6 +77,10 @@ async def startup():
     await db.tasks.create_index([("practice_id", 1), ("status", 1)])
     await db.tasks.create_index("source_call_id")
     await db.notifications.create_index([("user_id", 1), ("read", 1), ("created_at", -1)])
+    await db.appointments.create_index([("practice_id", 1), ("start", 1)])
+    await db.appointments.create_index([("staff_id", 1), ("start", 1)])
+    await db.staff_availability.create_index([("practice_id", 1), ("staff_id", 1)])
+    await db.availability_blocks.create_index([("practice_id", 1), ("date", 1)])
     await seed_all(db)
 
 

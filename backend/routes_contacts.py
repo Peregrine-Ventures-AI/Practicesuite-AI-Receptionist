@@ -77,6 +77,8 @@ async def get_contact(contact_id: str, user: dict = Depends(get_current_user)):
     doc = await db.contacts.find_one({"id": contact_id, **practice_scope(user)}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Contact not found")
+    doc["cancellation_count"] = await db.appointments.count_documents(
+        {"contact_id": contact_id, "status": "cancelled"})
     return Contact(**doc)
 
 

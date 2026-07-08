@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import {
-  ArrowLeft, Play, Pause, DownloadSimple, CheckCircle, Plus, LinkSimple, Robot, User,
+  ArrowLeft, Play, Pause, DownloadSimple, CheckCircle, Plus, LinkSimple, Robot, User, CalendarCheck,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import api, { formatApiError } from "../lib/api";
@@ -171,6 +171,15 @@ export default function CallDetailPage() {
             <Chip tone="dim">confidence {(call.confidence_score * 100).toFixed(0)}%</Chip>
             {call.reviewed && <Chip tone="emerald" testId="call-reviewed-badge">reviewed</Chip>}
             {call.tags?.map((t) => <Chip key={t} tone="zinc">#{t}</Chip>)}
+            {call.appointment_id && (
+              <Link
+                to={`/appointments?appointment=${call.appointment_id}`}
+                data-testid="call-appointment-link"
+                className="inline-flex items-center gap-1 rounded-sm border border-emerald-400/30 bg-emerald-400/5 px-2 py-0.5 font-mono-data text-[10px] uppercase tracking-[0.1em] text-emerald-400 transition-colors duration-150 hover:bg-emerald-400/10"
+              >
+                <CalendarCheck size={11} /> appointment booked — view
+              </Link>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

@@ -97,6 +97,7 @@ class CallAnalysis(BaseModel):
     duration_seconds: int = Field(gt=0)
     extracted_entities: ExtractedEntities
     suggested_actions: List[SuggestedAction] = Field(default_factory=list)
+    booked_slot_id: Optional[str] = None
 
 
 class SimulateCallRequest(BaseModel):
@@ -122,6 +123,7 @@ class CallRecord(CallAnalysis):
     tags: List[str] = Field(default_factory=list)
     internal_notes: Optional[str] = None
     reviewed: bool = False
+    appointment_id: Optional[str] = None
 
 
 # ---------------- Phase 1: Auth, Practices, Contacts, Audit ----------------
@@ -238,6 +240,7 @@ class Contact(ContactBase):
     practice_id: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    cancellation_count: Optional[int] = None  # enriched on GET /contacts/{id}
 
 
 class ContactListResponse(BaseModel):
@@ -334,6 +337,7 @@ class TaskListResponse(BaseModel):
 class SimulateCallResponse(BaseModel):
     call: CallRecord
     tasks: List[Task]
+    appointment: Optional["Appointment"] = None
 
 
 class Notification(BaseModel):
@@ -353,3 +357,145 @@ class Notification(BaseModel):
 class NotificationListResponse(BaseModel):
     items: List[Notification]
     unread_count: int
+
+
+# ---------------- Phase 3: Appointments & Calendar ----------------
+
+LocationOption = Literal["phone", "video_zoom", "video_meet", "video_teams", "in_office"]
+AppointmentStatus = Literal["scheduled", "confirmed", "completed", "cancelled", "rescheduled", "no_show"]
+
+
+class AppointmentTypeBase(BaseModel):
+    name: str = Field(min_length=1)
+    duration_minutes: int = Field(gt=0, le=480)
+    buffer_before_minutes: int = Field(default=0, ge=0, le=120)
+    buffer_after_minutes: int = Field(default=0, ge=0, le=120)
+    location_options: List[LocationOption] = Field(default_factory=lambda: ["phone"])
+    color: str = "#10B981"
+    active: bool = True
+    description: Optional[str] = None
+
+
+class AppointmentTypeCreate(AppointmentTypeBase):
+    pass
+
+
+class AppointmentTypeUpdate(BaseModel):
+    name: Optional[str] = None
+    duration_minutes: Optional[int] = Field(default=None, gt=0, le=480)
+    buffer_before_minutes: Optional[int] = Field(default=None, ge=0, le=120)
+    buffer_after_minutes: Optional[int] = Field(default=None, ge=0, le=120)
+    location_options: Optional[List[LocationOption]] = None
+    color: Optional[str] = None
+    active: Optional[bool] = None
+    description: Optional[str] = None
+
+
+class AppointmentType(AppointmentTypeBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class AvailabilityWindow(BaseModel):
+    start: str  # "09:00"
+    end: str    # "17:00"
+
+
+class StaffAvailability(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    staff_id: str
+    weekly: dict = Field(default_factory=dict)  # {"0": [{start,end}], ... "6": []}
+
+
+class AvailabilityBlockCreate(BaseModel):
+    staff_id: str
+    date: str  # YYYY-MM-DD
+    start_time: Optional[str] = None  # whole day if omitted
+    end_time: Optional[str] = None
+    reason: Optional[str] = None
+
+
+class AvailabilityBlock(AvailabilityBlockCreate):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+
+
+class AppointmentBase(BaseModel):
+    contact_id: str
+    staff_id: str
+    appointment_type_id: str
+    start: str  # UTC ISO
+    end: Optional[str] = None  # computed from type duration if omitted
+    status: AppointmentStatus = "scheduled"
+    location: LocationOption = "phone"
+    meeting_link: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class AppointmentCreate(AppointmentBase):
+    pass
+
+
+class AppointmentUpdate(BaseModel):
+    status: Optional[AppointmentStatus] = None
+    location: Optional[LocationOption] = None
+    meeting_link: Optional[str] = None
+    notes: Optional[str] = None
+    staff_id: Optional[str] = None
+
+
+class Appointment(AppointmentBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    calendar_provider: str = "internal"
+    external_event_id: Optional[str] = None
+    sync_status: str = "internal_only"
+    created_by: str = "ai"  # "ai" or user id
+    source_call_id: Optional[str] = None
+    rescheduled_from: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class AppointmentListItem(Appointment):
+    contact_name: Optional[str] = None
+    staff_name: Optional[str] = None
+    type_name: Optional[str] = None
+    type_color: Optional[str] = None
+    created_by_name: Optional[str] = None
+
+
+class AppointmentListResponse(BaseModel):
+    items: List[AppointmentListItem]
+    total: int
+    page: int
+    pages: int
+
+
+class RescheduleRequest(BaseModel):
+    start: str  # UTC ISO
+    staff_id: Optional[str] = None
+
+
+class SlotResponse(BaseModel):
+    date: str
+    timezone: str
+    slots: List[dict]
+
+
+class CalendarConnection(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    staff_id: str
+    provider: str
+    status: str = "not_connected"
+    last_synced_at: Optional[str] = None
+    message: Optional[str] = None
+
+
+SimulateCallResponse.model_rebuild()

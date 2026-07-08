@@ -6,6 +6,7 @@ import api, { formatApiError } from "../lib/api";
 import { useAuth, MANAGER_ROLES } from "../context/AuthContext";
 import { ContactFormDialog } from "../components/ContactFormDialog";
 import { TypeBadge, StatusBadge, contactDisplayName } from "./ContactsPage";
+import { ApptStatusBadge, SourceBadge, CancellationBadge, fmtTzDateTime, LOCATION_LABELS } from "../components/AppointmentBadges";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -42,6 +43,7 @@ export default function ContactDetailPage() {
   const [spouse, setSpouse] = useState(null);
   const [accountant, setAccountant] = useState(null);
   const [calls, setCalls] = useState([]);
+  const [appointments, setAppointments] = useState([]);
   const [notFound, setNotFound] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -61,6 +63,7 @@ export default function ContactDetailPage() {
         ).catch(() => {});
       }
       api.get("/calls", { params: { contact_id: id, limit: 20 } }).then((r) => setCalls(r.data.items)).catch(() => setCalls([]));
+      api.get("/appointments", { params: { contact_id: id, limit: 50 } }).then((r) => setAppointments(r.data.items)).catch(() => setAppointments([]));
     } catch (e) {
       setNotFound(true);
     }
@@ -110,6 +113,7 @@ export default function ContactDetailPage() {
             <span className="font-mono-data text-[10px] uppercase tracking-[0.1em] text-zinc-500">
               {contact.entity_type.replace("_", " ")}
             </span>
+            <CancellationBadge count={contact.cancellation_count} testId="contact-cancellation-badge" />
           </div>
         </div>
         {canManage && (
@@ -169,7 +173,9 @@ export default function ContactDetailPage() {
               <TabsTrigger data-testid="tab-recent-calls" value="calls" className={tabTrigger}>
                 Recent Calls {calls.length > 0 && <span className="ml-1.5 font-mono-data text-[10px] text-zinc-500">{calls.length}</span>}
               </TabsTrigger>
-              <TabsTrigger data-testid="tab-appointments" value="appointments" className={tabTrigger}>Appointments</TabsTrigger>
+              <TabsTrigger data-testid="tab-appointments" value="appointments" className={tabTrigger}>
+                Appointments {appointments.length > 0 && <span className="ml-1.5 font-mono-data text-[10px] text-zinc-500">{appointments.length}</span>}
+              </TabsTrigger>
               <TabsTrigger data-testid="tab-tasks" value="tasks" className={tabTrigger}>Open Tasks</TabsTrigger>
               <TabsTrigger data-testid="tab-notes" value="notes" className={tabTrigger}>Notes</TabsTrigger>
             </TabsList>
@@ -198,8 +204,27 @@ export default function ContactDetailPage() {
               )}
             </TabsContent>
 
-            <TabsContent value="appointments" className="mt-5">
-              <EmptyState text="// appointments arrive in a later phase" testId="appointments-empty-state" />
+            <TabsContent value="appointments" className="mt-5 space-y-3">
+              {appointments.length === 0 ? (
+                <EmptyState text="// no appointments for this contact" testId="appointments-empty-state" />
+              ) : (
+                appointments.map((a) => (
+                  <div key={a.id} className="rounded-md border border-white/10 bg-[#141416] p-4" data-testid={`contact-appt-${a.id}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: a.type_color || "#10B981" }} />
+                        <span className="text-sm text-zinc-200">{a.type_name}</span>
+                        <ApptStatusBadge value={a.status} />
+                        <SourceBadge createdBy={a.created_by} />
+                      </div>
+                      <span className="font-mono-data text-[10px] text-zinc-500">{fmtTzDateTime(a.start)}</span>
+                    </div>
+                    <p className="mt-1.5 text-xs text-zinc-500">
+                      with {a.staff_name || "—"} · {LOCATION_LABELS[a.location] || a.location}
+                    </p>
+                  </div>
+                ))
+              )}
             </TabsContent>
 
             <TabsContent value="tasks" className="mt-5">

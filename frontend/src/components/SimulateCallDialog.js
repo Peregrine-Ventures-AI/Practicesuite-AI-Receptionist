@@ -10,6 +10,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "./ui/select";
 import { CategoryBadge, OutcomeBadge, PriorityBadge, SentimentBadge } from "./CallBadges";
+import { fmtTzDateTime } from "./AppointmentBadges";
 
 export const SCENARIO_PRESETS = [
   { id: "new_client_booking", label: "New client — tax return booking", text: "New client wants to book a tax return appointment" },
@@ -228,6 +229,19 @@ export const SimulateCallDialog = ({ open, onOpenChange, onCompleted }) => {
               {result.tasks.length} task{result.tasks.length === 1 ? "" : "s"} auto-created and assigned.
               {result.call.contact_id ? " Caller matched to an existing contact." : " No contact match — link on the call page."}
             </p>
+            {result.appointment && (
+              <div className="rounded-md border border-white/10 bg-[#101012] px-4 py-3" data-testid="simulate-result-appointment">
+                <p className="font-mono-data text-[10px] uppercase tracking-[0.15em] text-emerald-400">Appointment booked in calendar</p>
+                <p className="mt-1 text-sm text-zinc-300">{fmtTzDateTime(result.appointment.start)}</p>
+                <button
+                  data-testid="simulate-view-appointment-button"
+                  onClick={() => { onOpenChange(false); navigate(`/appointments?appointment=${result.appointment.id}`); }}
+                  className="mt-1.5 text-xs text-emerald-400 transition-colors duration-150 hover:text-emerald-300"
+                >
+                  View in calendar →
+                </button>
+              </div>
+            )}
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setPhase("form")}

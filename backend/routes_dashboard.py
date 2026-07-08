@@ -37,11 +37,21 @@ async def _call_metrics(base: dict, since_iso: str) -> dict:
         "missed_calls": total - answered,
         "new_leads": await count({"category": "new_client_enquiry"}),
         "existing_client_calls": await count({"contact_id": {"$in": client_ids}}),
-        "appointments_booked": await count({"outcome": "appointment_booked"}),
         "callback_requests": await count({"outcome": "callback_requested"}),
         "unresolved": await count({"outcome": {"$in": ["escalated", "callback_requested"]}}),
         "outbound_calls": await count({"direction": "outbound"}),
         "whatsapp_messages": 0,  # placeholder until the WhatsApp phase
+    }
+
+
+async def _appt_metrics(scope: dict, since_iso: str) -> dict:
+    return {
+        "appointments_booked": await db.appointments.count_documents(
+            {**scope, "created_at": {"$gte": since_iso}, "status": {"$ne": "cancelled"}}),
+        "appointments_cancelled": await db.appointments.count_documents(
+            {**scope, "status": "cancelled", "updated_at": {"$gte": since_iso}}),
+        "appointments_rescheduled": await db.appointments.count_documents(
+            {**scope, "status": "rescheduled", "updated_at": {"$gte": since_iso}}),
     }
 
 
@@ -60,9 +70,19 @@ async def dashboard_summary(user: dict = Depends(get_current_user)):
     urgent_open_tasks = await db.tasks.count_documents(
         {**task_scope, "status": {"$in": OPEN_STATUSES}, "priority": "urgent"})
 
+    appt_scope = dict(base)
+    if "assigned_to" in appt_scope:
+        appt_scope.pop("assigned_to")
+        appt_scope["staff_id"] = user["id"]
+
+    today_metrics = {**(await _call_metrics(base, today_start.isoformat())),
+                     **(await _appt_metrics(appt_scope, today_start.isoformat()))}
+    week_metrics = {**(await _call_metrics(base, week_start.isoformat())),
+                    **(await _appt_metrics(appt_scope, week_start.isoformat()))}
+
     return {
-        "today": await _call_metrics(base, today_start.isoformat()),
-        "week": await _call_metrics(base, week_start.isoformat()),
+        "today": today_metrics,
+        "week": week_metrics,
         "open_tasks": open_tasks,
         "urgent_open_tasks": urgent_open_tasks,
     }

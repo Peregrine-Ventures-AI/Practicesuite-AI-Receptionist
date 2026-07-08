@@ -22,6 +22,7 @@ from auth import get_current_user, require_roles, MANAGER_ROLES, ROLE_SUPER_ADMI
 from audit import log_audit
 from contact_matching import find_contact_match
 from task_engine import resolve_assignee, create_tasks_from_call, notify_for_call
+from ai_booking import prepare_slot_offer, finalize_booking
 
 router = APIRouter(tags=["calls"])
 
@@ -92,8 +93,11 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
     if req.caller_phone or req.caller_name:
         contact, _, _ = await find_contact_match(practice_id, phone=req.caller_phone, name=req.caller_name)
 
+    # Inject REAL availability so any booking in the transcript matches the calendar
+    appt_type, offered, slot_block = await prepare_slot_offer(db, practice_doc, req.scenario)
+
     try:
-        analysis = await pipeline.simulate(req, practice_cfg)
+        analysis = await pipeline.simulate(req, practice_cfg, extra_context=slot_block or None)
     except PipelineError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
@@ -103,7 +107,7 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
         assigned_to = await resolve_assignee(db, practice_id, "accountant", contact)
 
     record = CallRecord(
-        **analysis.model_dump(),
+        **analysis.model_dump(exclude={"booked_slot_id"}),
         scenario=req.scenario,
         caller_name=req.caller_name,
         caller_phone=req.caller_phone,
@@ -112,11 +116,16 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
         contact_id=contact["id"] if contact else None,
         assigned_to=assigned_to,
     )
+    # Book the LLM-chosen slot (creates lead contact for unknown callers)
+    appointment = await finalize_booking(db, analysis, record, req, practice_doc, appt_type, offered)
     await db.calls.insert_one(dict(record.model_dump(mode="json")))
     tasks = await create_tasks_from_call(db, record, contact, practice_doc)
     await notify_for_call(db, record)
     await log_audit(user, "call_simulated", "call", entity_id=record.id, metadata={"scenario": req.scenario})
-    return SimulateCallResponse(call=record, tasks=tasks)
+    if appointment:
+        await log_audit(user, "appointment_created", "appointment", entity_id=appointment.id,
+                        metadata={"created_by": "ai", "source_call_id": record.id, "start": appointment.start})
+    return SimulateCallResponse(call=record, tasks=tasks, appointment=appointment)
 
 
 OPEN_TASK_STATUSES = ["new", "assigned", "in_progress", "waiting_on_client", "waiting_on_staff"]

@@ -19,6 +19,7 @@ const CARDS = [
   { key: "new_leads", label: "New leads" },
   { key: "existing_client_calls", label: "Client calls" },
   { key: "appointments_booked", label: "Appointments" },
+  { key: "appointments_cancelled", label: "Cancellations" },
   { key: "callback_requests", label: "Callbacks" },
   { key: "unresolved", label: "Unresolved" },
   { key: "outbound_calls", label: "Outbound" },

@@ -1,0 +1,37 @@
+{
+  "summary": "Phase 3 (Appointments & Calendar) full-stack test PASSED. Backend: 18/18 pytest tests passed in 23s including 1 live LLM simulate call that auto-created a lead and AI-booked appointment linked to the source call. Frontend: week/month/list views, event chips with AI robot icon, holiday cell styling on 2026-08-03, AppointmentDetailDialog with all 5 lifecycle buttons for scheduled appts + reschedule panel, BookAppointmentDialog with Mark Nguyen cancellation warning ('This contact has cancelled 2 appointments before.'), Admin Settings page with types-table + type-new-button + type-form-dialog + 4-staff availability grid + 1 seed block (Karthik 2026-07-13 09:00-12:00) + 2 holidays + google/outlook connection cards showing 'coming soon' info toast (MOCKED, as expected). Contact detail for Mark Nguyen shows cancellation-badge ('2 cancellations') and tab-appointments lists appointments with status/source badges. Dashboard cards for appointments_booked (8) and appointments_cancelled render. Regression: /calls, /tasks, /contacts load without page errors. Manager correctly does NOT see the admin-only settings gear.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase3_backend.py",
+    "/app/test_reports/pytest/phase3_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "routes_appointments.py:_enrich builds contacts/users/types maps via async dict comprehensions — fine at current volumes but a single aggregation pipeline would scale better once appointment list crosses ~1000/day.",
+    "availability.py:get_available_slots re-fetches availability + block + appointments docs on every /appointments/slots call — no caching. Reasonable for phase 3 volume; consider a per-request memoisation if UI polls slot picker frequently.",
+    "routes_appointments.py: PATCH /appointments/{id} allows accountants/staff to set any field on their own appointments (visibility gate only). If tighter field-level RBAC becomes a need (e.g., prevent staff from mutating start/staff_id), add explicit allowlist per role.",
+    "SlotPicker useEffect dependency array uses eslint-disable — dependencies are typeId/staffId/excludeId/date which are the correct triggers, so the disable is safe.",
+    "routes_appointments.py:_check_conflict does not exclude BOTH the old id (rescheduled_from) AND the newly-inserted id atomically — relies on the fact that the new appt has a unique uuid. Fine.",
+    "AppointmentSettingsPage doDelete + connect handlers do NOT gate on isAdmin at UI level (button already gated) — server-side RBAC is authoritative, which is correct.",
+    "seed.py:demo appointments block: seed_tag='phase3' — if you extend seeds later, remember to add new demo rows under a fresh tag or migration to avoid stale demo data."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase3_backend.py (new — 18 test cases including 1 live LLM sim)"
+  ],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% (all Phase 3 flows verified — week/month/list views, detail dialog lifecycle actions incl. reschedule panel, booking dialog, cancellation warning, admin settings page incl. types CRUD dialog + availability grid + blocks + holidays + mocked calendar cards, contact-detail cancellation badge + appointments tab, dashboard appointment/cancellation cards)"},
+  "test_credentials": "manager@kvtax.com.au / admin@kvtax.com.au / karthik@kvtax.com.au / priya@kvtax.com.au / superadmin@practicesuite.com — all Demo1234! (confirmed working)",
+  "seed_data_creation": "One live LLM simulate call executed during backend test (TEST Unknown Caller <uuid> requesting tax return) — auto-created 1 lead contact + 1 AI-booked appointment (both cancelled at test teardown). Also one TEST appointment type was created + hard-deleted, and one seed type 'Bookkeeping Catch-up' was momentarily deactivated then reactivated (in-use deactivation branch verified). Net DB change: 0 non-cancelled appointments added; 1 additional AI-booked appointment is now cancelled in DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend regression suites now: test_phase1_backend.py (31), test_phase2_backend.py (19), test_phase3_backend.py (18) — total 68 tests, ~75s incl. 2 LLM sim calls. Run all: `pytest /app/backend/tests/ -v`. Phase 3 endpoints all documented in /app/memory/test_credentials.md. Frontend Phase 3 data-testids all wired: week-grid, month-grid, appts-view-{week,month,list}, appts-{prev,next,today}, appts-period-label, appt-event-<id>, month-event-<id>, holiday-<date>, holiday-item-<date>, month-day-<date>, list-row-<id>, appointment-detail-dialog, appt-detail-{when,status,contact,staff,location,source-badge,cancellation-badge,notes,created-by}, appt-{confirm,complete,noshow,reschedule,cancel}-button, appt-reschedule-confirm-button, appt-cancel-confirm-button, reschedule-panel, appt-view-call-link, book-appointment-dialog, book-{contact,type,staff,location}-select, book-notes-input, book-submit-button, book-cancellation-warning, slot-date-button, slots-grid/slots-empty, slot-option-<i>, appt-settings-back, appts-settings-button, types-table, type-new-button, type-form-dialog, type-name-input, type-{duration,buffer-before,buffer-after}-input, type-color-<hex>, type-location-<code>, type-active-toggle, type-save-button, type-edit-<id>, type-delete-<id>, type-delete-confirm-button, availability-grid, availability-row-<staff_id>, blocks-list, block-<id>, holiday-list, calendar-card-<google|outlook>, calendar-connect-<provider>, contact-cancellation-badge, tab-appointments, dashboard-card-{appointments_booked,appointments_cancelled}. NOTE: I did not exercise the SimulateCallDialog → 'View in calendar' link click from the Dashboard UI (to conserve LLM rate limits), but the underlying flow is verified end-to-end via backend test_ai_simulate_call_books_appointment_and_creates_lead (payload confirms call.appointment_id + appt.source_call_id round-trip). Contacts page has no client-side search testid — pagination Next button reaches Mark Nguyen on page 2.",
+  "rca of the issue": "No issues found. Phase 3 (Appointments, Calendar, AI booking, Types settings, RBAC) is fully working end-to-end. Slot engine correctly respects 15-min grid, blocks, holidays, buffers, existing appointments and staff hours; conflict detection returns 409; reschedule creates linked appointment; contact cancellation_count aggregates cancelled appointments; RBAC scopes accountants to own appointments while managers/admins see all; calendar providers return the expected mocked not_connected state with 'coming soon' message."
+}

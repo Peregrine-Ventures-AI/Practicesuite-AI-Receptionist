@@ -5,7 +5,8 @@ All demo accounts use password: Demo1234!
 """
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
+from zoneinfo import ZoneInfo
 
 from auth import hash_password, verify_password
 from contact_matching import prepare_contact_derived_fields, find_contact_match
@@ -43,6 +44,51 @@ USERS = [
     {"email": "manager@kvtax.com.au", "name": "Sarah Mitchell", "role": "reception_manager", "title": "Client Services Officer", "in_practice": True},
     {"email": "karthik@kvtax.com.au", "name": "Karthik Venkat", "role": "accountant", "title": "Accountant/Advisor", "in_practice": True},
     {"email": "priya@kvtax.com.au", "name": "Priya Sharma", "role": "staff", "title": "Bookkeeper", "in_practice": True},
+]
+
+
+APPOINTMENT_TYPES = [
+    {"name": "New Client Consultation", "duration_minutes": 45, "buffer_after_minutes": 15,
+     "color": "#10B981", "location_options": ["phone", "video_meet", "in_office"],
+     "description": "Initial meeting for prospective clients."},
+    {"name": "Tax Return Appointment", "duration_minutes": 60, "buffer_after_minutes": 15,
+     "color": "#3B82F6", "location_options": ["in_office", "video_meet", "phone"],
+     "description": "Individual or business tax return preparation."},
+    {"name": "BAS Review", "duration_minutes": 45, "buffer_after_minutes": 10,
+     "color": "#F59E0B", "location_options": ["phone", "video_meet"],
+     "description": "Quarterly BAS review and lodgement."},
+    {"name": "SMSF Review", "duration_minutes": 60, "buffer_after_minutes": 15,
+     "color": "#8B5CF6", "location_options": ["in_office", "video_meet"],
+     "description": "SMSF compliance and audit review."},
+    {"name": "Bookkeeping Catch-up", "duration_minutes": 30,
+     "color": "#EC4899", "location_options": ["phone", "video_meet"],
+     "description": "Regular bookkeeping session."},
+    {"name": "Advisory Meeting", "duration_minutes": 60, "buffer_before_minutes": 10,
+     "color": "#14B8A6", "location_options": ["in_office", "video_teams"],
+     "description": "Business advisory and planning."},
+    {"name": "Urgent Callback", "duration_minutes": 15,
+     "color": "#EF4444", "location_options": ["phone"],
+     "description": "Priority phone callback slot."},
+]
+
+# Varied weekly hours so slot-finding demos differ per staff member (keys: 0=Mon .. 6=Sun)
+STAFF_WEEKLY = {
+    "admin@kvtax.com.au": {  # Kavitha: Wed half-day
+        "0": [{"start": "09:00", "end": "17:00"}], "1": [{"start": "09:00", "end": "17:00"}],
+        "2": [{"start": "09:00", "end": "13:00"}], "3": [{"start": "09:00", "end": "17:00"}],
+        "4": [{"start": "09:00", "end": "17:00"}],
+    },
+    "manager@kvtax.com.au": {str(d): [{"start": "08:30", "end": "16:30"}] for d in range(5)},  # Sarah
+    "karthik@kvtax.com.au": {  # Karthik: long days, Fri morning only
+        **{str(d): [{"start": "09:00", "end": "18:00"}] for d in range(4)},
+        "4": [{"start": "09:00", "end": "13:00"}],
+    },
+    "priya@kvtax.com.au": {str(d): [{"start": "09:30", "end": "15:30"}] for d in (1, 2, 3)},  # Priya: part-time Tue-Thu
+}
+
+PUBLIC_HOLIDAYS = [
+    {"date": "2026-08-03", "name": "Bank Holiday (NSW)"},
+    {"date": "2026-10-05", "name": "Labour Day (NSW)"},
 ]
 
 
@@ -194,6 +240,92 @@ async def seed_all(db):
         if call.get("outcome") in ("escalated", "message_taken", "callback_requested"):
             updates["assigned_to"] = karthik_id
         await db.calls.update_one({"id": call["id"]}, {"$set": updates})
+
+    # 6. Phase 3: appointment types (upsert by name)
+    type_ids = {}
+    for t in APPOINTMENT_TYPES:
+        existing = await db.appointment_types.find_one({"practice_id": practice_id, "name": t["name"]})
+        if existing:
+            type_ids[t["name"]] = existing["id"]
+            continue
+        doc = {"id": str(uuid.uuid4()), "practice_id": practice_id, "active": True,
+               "buffer_before_minutes": 0, "buffer_after_minutes": 0, "created_at": now, **t}
+        await db.appointment_types.insert_one(dict(doc))
+        type_ids[t["name"]] = doc["id"]
+
+    # 7. Staff availability (insert only if missing — never clobber manual edits)
+    for email, weekly in STAFF_WEEKLY.items():
+        sid = user_ids.get(email)
+        if sid and not await db.staff_availability.find_one({"practice_id": practice_id, "staff_id": sid}):
+            await db.staff_availability.insert_one(
+                {"id": str(uuid.uuid4()), "practice_id": practice_id, "staff_id": sid, "weekly": weekly})
+
+    # 8. Public holidays on the practice
+    if "public_holidays" not in (practice.get("settings") or {}):
+        await db.practices.update_one(
+            {"id": practice_id}, {"$set": {"settings.public_holidays": PUBLIC_HOLIDAYS}})
+
+    # 9. Date-specific block + demo appointments (idempotent via seed_tag)
+    tz = ZoneInfo(practice.get("timezone") or "Australia/Sydney")
+    today = datetime.now(tz).date()
+
+    def next_wd(target):
+        d = today + timedelta(days=1)
+        while d.weekday() != target:
+            d += timedelta(days=1)
+        return d
+
+    def prev_wd(target):
+        d = today - timedelta(days=1)
+        while d.weekday() != target:
+            d -= timedelta(days=1)
+        return d
+
+    def at_utc(d, hhmm):
+        h, m = map(int, hhmm.split(":"))
+        return datetime(d.year, d.month, d.day, h, m, tzinfo=tz).astimezone(timezone.utc).isoformat()
+
+    if not await db.availability_blocks.find_one({"practice_id": practice_id, "seed_tag": "phase3"}):
+        block_day = today + timedelta(days=2)
+        while block_day.weekday() >= 5:
+            block_day += timedelta(days=1)
+        await db.availability_blocks.insert_one({
+            "id": str(uuid.uuid4()), "practice_id": practice_id, "staff_id": karthik_id,
+            "date": block_day.isoformat(), "start_time": "09:00", "end_time": "12:00",
+            "reason": "Professional development seminar", "seed_tag": "phase3"})
+
+    if not await db.appointments.find_one({"practice_id": practice_id, "seed_tag": "phase3"}):
+        sarah_id = user_ids["manager@kvtax.com.au"]
+        admin_id = user_ids["admin@kvtax.com.au"]
+        priya_id = user_ids["priya@kvtax.com.au"]
+        demo = [
+            # (contact_email, staff, type, day, HH:MM local, status, created_by, location)
+            ("emma.wilson@outlook.com.au", karthik_id, "Tax Return Appointment", next_wd(0), "13:30", "scheduled", "ai", "phone"),
+            ("maria@bellavistacafe.com.au", priya_id, "Bookkeeping Catch-up", next_wd(1), "10:00", "scheduled", sarah_id, "video_meet"),
+            ("michael@traninteriors.com.au", karthik_id, "BAS Review", next_wd(2), "11:00", "scheduled", sarah_id, "in_office"),
+            ("liam.fitz@fitzgeraldgroup.com.au", admin_id, "Advisory Meeting", next_wd(3), "14:00", "confirmed", admin_id, "in_office"),
+            ("james.ocallaghan@me.com", karthik_id, "SMSF Review", prev_wd(0), "10:00", "completed", sarah_id, "in_office"),
+            ("grace.papas@hotmail.com", priya_id, "Bookkeeping Catch-up", prev_wd(1), "13:00", "no_show", sarah_id, "phone"),
+            # Mark Nguyen x2 cancelled -> repeated-cancellation warning badge
+            ("mark.nguyen@bigpond.com", karthik_id, "Tax Return Appointment", prev_wd(2), "09:00", "cancelled", sarah_id, "in_office"),
+            ("mark.nguyen@bigpond.com", karthik_id, "Tax Return Appointment", prev_wd(3), "15:00", "cancelled", sarah_id, "phone"),
+        ]
+        for email, staff, tname, day, hhmm, status, creator, location in demo:
+            contact_id = email_to_id.get(email)
+            if not contact_id:
+                continue
+            duration = next(t["duration_minutes"] for t in APPOINTMENT_TYPES if t["name"] == tname)
+            start = at_utc(day, hhmm)
+            end = (datetime.fromisoformat(start) + timedelta(minutes=duration)).isoformat()
+            await db.appointments.insert_one({
+                "id": str(uuid.uuid4()), "practice_id": practice_id, "contact_id": contact_id,
+                "staff_id": staff, "appointment_type_id": type_ids[tname],
+                "start": start, "end": end, "status": status, "location": location,
+                "meeting_link": None,
+                "notes": "Booked by AI receptionist during a simulated call." if creator == "ai" else None,
+                "calendar_provider": "internal", "external_event_id": None, "sync_status": "internal_only",
+                "created_by": creator, "source_call_id": None, "rescheduled_from": None,
+                "created_at": now, "updated_at": now, "seed_tag": "phase3"})
 
     logger.info("Seed complete: practice=%s users=%d contacts=%d",
                 practice_id, len(user_ids), len(email_to_id))
