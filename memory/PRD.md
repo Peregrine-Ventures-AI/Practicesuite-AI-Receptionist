@@ -35,6 +35,18 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 - Frontend: dark Linear/Karbon shell (Outfit/Manrope/IBM Plex Mono, obsidian palette per /app/design_guidelines.json), 14-item sidebar with role-based visibility (Integrations/Settings/Audit Logs admin-only), topbar (search placeholder + user menu + role badge + logout), login page with demo account prefill, Contacts module (dense table, search/filters/pagination, create/edit dialog, detail page with profile panel + Recent Calls/Appointments/Tasks/Notes tabs), coming-soon placeholders
 - Tested: 31/31 backend + full frontend E2E pass (test_reports/iteration_2.json)
 
+### Phase 2 ✅ (Calls Core: Simulate UI, Inbox, Call Detail, Task Engine, Dashboard, Notifications)
+- PracticeConfig for LLM prompt now loaded from db.practices (+staff from db.users), static fallback kept (routes_calls.load_practice_config)
+- Simulate Incoming Call modal: seeded-contact/unknown-caller modes, 10 presets + free text, random (random preset + 50/50 seeded-or-unknown), live "call in progress" animation, result view with badges + view-call link. Returns {call, tasks}
+- Task engine (task_engine.py): suggested_actions → tasks, routing map in practice.settings.task_routing (escalations/tax→accountant with contact-assigned-accountant override; invoice→practice_admin; general→reception_manager), due dates by priority (urgent 0d/high 1d/normal 3d/low 7d)
+- Notifications (channel-agnostic records, 30s polling bell): task_assigned, urgent_call (→admin+manager), call_escalated (→assignee); mark read/read-all
+- Calls inbox: filters (category/outcome/priority/sentiment/direction/date range/requires_action) + search + pagination; enriched rows (contact match badge, assignee name, open task count). GET /api/calls now envelope response {items,total,page,pages}
+- Call detail: mock recording player (MOCKED — labelled "Recording (simulated)"), chat transcript, badges + confidence, entities panel, editable summary, internal notes, mark reviewed, reassign, tags, export transcript .txt (client-side), link-to-client for unmatched callers, tasks section w/ quick status + create, audit history tab (call + its tasks)
+- Tasks module: 8-status model, table (inline status select, filters) + kanban drag-drop (@hello-pangea/dnd) persisting via PATCH; accountant/staff limited to status+notes on own tasks
+- Dashboard: today/week metric cards (missed/outbound/WhatsApp show 0 gracefully until providers), open-tasks strip, activity feed, action items panel (quick complete/reassign)
+- New call fields: answered, source_provider, tags, internal_notes, reviewed
+- Tested: 19/19 backend + full frontend E2E pass (test_reports/iteration_3.json)
+
 ## Backlog / Next Phases
 - P0 (Phase 2): "Simulate Incoming Call" UI, call log page, call detail view w/ transcript; feed PracticeConfig for the LLM prompt from db.practices.settings instead of static DEFAULT_PRACTICE
 - P1: Tasks module (suggested_actions → tasks), Appointments/Calendar
