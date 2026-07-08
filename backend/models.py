@@ -98,6 +98,7 @@ class CallAnalysis(BaseModel):
     extracted_entities: ExtractedEntities
     suggested_actions: List[SuggestedAction] = Field(default_factory=list)
     booked_slot_id: Optional[str] = None
+    kb_sources_used: List[str] = Field(default_factory=list)
 
 
 class SimulateCallRequest(BaseModel):
@@ -124,6 +125,8 @@ class CallRecord(CallAnalysis):
     internal_notes: Optional[str] = None
     reviewed: bool = False
     appointment_id: Optional[str] = None
+    kb_sources: List[dict] = Field(default_factory=list)      # [{id, title, used}]
+    rules_applied: List[dict] = Field(default_factory=list)   # [{id, name, action}]
 
 
 # ---------------- Phase 1: Auth, Practices, Contacts, Audit ----------------
@@ -496,6 +499,163 @@ class CalendarConnection(BaseModel):
     status: str = "not_connected"
     last_synced_at: Optional[str] = None
     message: Optional[str] = None
+
+
+# ---------------- Phase 4: Knowledge Base, Scripts & Rules ----------------
+
+ArticleStatus = Literal["draft", "pending_approval", "approved", "archived"]
+
+
+class KBCategory(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    name: str
+
+
+class ArticleAttachment(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    filename: str
+    content_type: str
+    size: int
+    extracted: bool = False
+    extraction_note: Optional[str] = None
+    extracted_text: Optional[str] = None
+    uploaded_at: str
+
+
+class ArticleBase(BaseModel):
+    title: str = Field(min_length=1)
+    category_id: Optional[str] = None
+    body: str = ""
+    tags: List[str] = Field(default_factory=list)
+    effective_date: Optional[str] = None  # YYYY-MM-DD; None = always effective
+    internal_notes: Optional[str] = None  # NEVER sent to the AI
+    ai_readable: bool = True
+
+
+class ArticleCreate(ArticleBase):
+    pass
+
+
+class ArticleUpdate(BaseModel):
+    title: Optional[str] = None
+    category_id: Optional[str] = None
+    body: Optional[str] = None
+    tags: Optional[List[str]] = None
+    effective_date: Optional[str] = None
+    internal_notes: Optional[str] = None
+    ai_readable: Optional[bool] = None
+
+
+class Article(ArticleBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    status: ArticleStatus = "draft"
+    version: int = 1
+    created_by: Optional[str] = None
+    approved_by: Optional[str] = None
+    attachments: List[ArticleAttachment] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ArticleListItem(Article):
+    category_name: Optional[str] = None
+
+
+class ArticleListResponse(BaseModel):
+    items: List[ArticleListItem]
+    total: int
+    page: int
+    pages: int
+
+
+class ArticleVersion(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    article_id: str
+    version: int
+    title: str
+    body: str
+    tags: List[str] = Field(default_factory=list)
+    edited_by: Optional[str] = None
+    edited_by_name: Optional[str] = None
+    edited_at: str
+
+
+ActiveStatus = Literal["active", "inactive"]
+
+
+class ScriptBase(BaseModel):
+    name: str = Field(min_length=1)
+    trigger_context: str = ""
+    script_text: str = Field(min_length=1)
+    status: ActiveStatus = "active"
+
+
+class ScriptCreate(ScriptBase):
+    pass
+
+
+class ScriptUpdate(BaseModel):
+    name: Optional[str] = None
+    trigger_context: Optional[str] = None
+    script_text: Optional[str] = None
+    status: Optional[ActiveStatus] = None
+
+
+class Script(ScriptBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+RuleTriggerType = Literal["call_category", "keyword", "caller_type", "after_hours"]
+RuleActionType = Literal["escalate_to_role", "escalate_to_assigned_accountant", "take_message",
+                         "book_appointment", "answer_from_kb", "set_priority",
+                         "create_urgent_task", "use_script"]
+
+
+class RuleBase(BaseModel):
+    name: str = Field(min_length=1)
+    trigger_type: RuleTriggerType
+    trigger_value: str = ""  # category name(s) / comma-separated keywords / caller type
+    condition_description: str = ""
+    action: RuleActionType
+    action_params: dict = Field(default_factory=dict)  # {role, priority, script_name}
+    status: ActiveStatus = "active"
+
+
+class RuleCreate(RuleBase):
+    pass
+
+
+class RuleUpdate(BaseModel):
+    name: Optional[str] = None
+    trigger_type: Optional[RuleTriggerType] = None
+    trigger_value: Optional[str] = None
+    condition_description: Optional[str] = None
+    action: Optional[RuleActionType] = None
+    action_params: Optional[dict] = None
+    status: Optional[ActiveStatus] = None
+
+
+class Rule(RuleBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    priority_order: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class RuleReorderRequest(BaseModel):
+    ordered_ids: List[str]
 
 
 SimulateCallResponse.model_rebuild()

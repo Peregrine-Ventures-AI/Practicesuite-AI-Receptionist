@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from auth import hash_password, verify_password
 from contact_matching import prepare_contact_derived_fields, find_contact_match
 from task_engine import DEFAULT_TASK_ROUTING
+from seed_kb import seed_kb
 
 logger = logging.getLogger(__name__)
 
@@ -326,6 +327,9 @@ async def seed_all(db):
                 "calendar_provider": "internal", "external_event_id": None, "sync_status": "internal_only",
                 "created_by": creator, "source_call_id": None, "rescheduled_from": None,
                 "created_at": now, "updated_at": now, "seed_tag": "phase3"})
+
+    # 10. Phase 4: KB categories/articles, scripts, rules
+    await seed_kb(db, practice_id, user_ids["admin@kvtax.com.au"])
 
     logger.info("Seed complete: practice=%s users=%d contacts=%d",
                 practice_id, len(user_ids), len(email_to_id))

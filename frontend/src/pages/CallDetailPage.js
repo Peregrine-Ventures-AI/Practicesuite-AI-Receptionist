@@ -327,6 +327,34 @@ export default function CallDetailPage() {
             </div>
           </Panel>
 
+          {/* AI answer sources (Phase 4: KB grounding + rules) */}
+          <Panel title="AI answer sources" testId="call-kb-sources-panel">
+            {(!call.kb_sources || call.kb_sources.length === 0) ? (
+              <p className="text-xs text-zinc-600" data-testid="kb-sources-empty">No approved knowledge base articles were retrieved for this call.</p>
+            ) : (
+              <div className="space-y-1.5">
+                {call.kb_sources.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-2" data-testid={`kb-source-${s.id}`}>
+                    <Link to={`/knowledge-base/${s.id}`} className="truncate text-xs text-emerald-400 transition-colors duration-150 hover:text-emerald-300">
+                      {s.title}
+                    </Link>
+                    <Chip tone={s.used ? "emerald" : "dim"}>{s.used ? "used" : "retrieved"}</Chip>
+                  </div>
+                ))}
+              </div>
+            )}
+            {call.rules_applied?.length > 0 && (
+              <div className="mt-3 border-t border-white/5 pt-2">
+                <p className="font-mono-data text-[9px] uppercase tracking-[0.1em] text-zinc-600">Rules applied</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {call.rules_applied.map((r) => (
+                    <Chip key={r.id} tone="amber" testId={`rule-applied-${r.id}`}>{r.name}</Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Panel>
+
           {/* Tags + notes */}
           <Panel title="Tags & internal notes" testId="call-notes-panel">
             <div className="flex gap-2">

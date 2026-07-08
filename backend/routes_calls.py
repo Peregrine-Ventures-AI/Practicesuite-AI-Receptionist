@@ -23,6 +23,9 @@ from audit import log_audit
 from contact_matching import find_contact_match
 from task_engine import resolve_assignee, create_tasks_from_call, notify_for_call
 from ai_booking import prepare_slot_offer, finalize_booking
+from knowledge_retriever import KnowledgeRetriever
+from rule_engine import (load_active_rules, build_rules_block, build_scripts_block,
+                         match_rules_post, enforce_rules)
 
 router = APIRouter(tags=["calls"])
 
@@ -96,8 +99,16 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
     # Inject REAL availability so any booking in the transcript matches the calendar
     appt_type, offered, slot_block = await prepare_slot_offer(db, practice_doc, req.scenario)
 
+    # Ground the AI: approved knowledge, active scripts, behavioural rules
+    kb_articles = await KnowledgeRetriever(db).retrieve(practice_id, req.scenario) if practice_id else []
+    kb_block = KnowledgeRetriever.build_prompt_block(kb_articles)
+    scripts_block = await build_scripts_block(db, practice_id, req.scenario) if practice_id else ""
+    rules = await load_active_rules(db, practice_id) if practice_id else []
+    rules_block = build_rules_block(rules)
+    extra_context = "\n\n".join(b for b in (slot_block, kb_block, scripts_block, rules_block) if b)
+
     try:
-        analysis = await pipeline.simulate(req, practice_cfg, extra_context=slot_block or None)
+        analysis = await pipeline.simulate(req, practice_cfg, extra_context=extra_context or None)
     except PipelineError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
@@ -107,7 +118,7 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
         assigned_to = await resolve_assignee(db, practice_id, "accountant", contact)
 
     record = CallRecord(
-        **analysis.model_dump(exclude={"booked_slot_id"}),
+        **analysis.model_dump(exclude={"booked_slot_id", "kb_sources_used"}),
         scenario=req.scenario,
         caller_name=req.caller_name,
         caller_phone=req.caller_phone,
@@ -116,10 +127,21 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
         contact_id=contact["id"] if contact else None,
         assigned_to=assigned_to,
     )
+    # Record which approved KB articles were retrieved / actually used by the AI
+    used = set(analysis.kb_sources_used or [])
+    record.kb_sources = [{"id": a["id"], "title": a["title"], "used": f"KB{i}" in used}
+                         for i, a in enumerate(kb_articles, 1)]
+    matched_rules = match_rules_post(rules, analysis, req, contact)
+    record.rules_applied = [{"id": r["id"], "name": r["name"], "action": r["action"]}
+                            for r in matched_rules]
+
     # Book the LLM-chosen slot (creates lead contact for unknown callers)
     appointment = await finalize_booking(db, analysis, record, req, practice_doc, appt_type, offered)
-    await db.calls.insert_one(dict(record.model_dump(mode="json")))
     tasks = await create_tasks_from_call(db, record, contact, practice_doc)
+    # Rule ENFORCEMENT: forced priority/assignment + guaranteed escalation tasks,
+    # applied regardless of what the LLM produced
+    tasks += await enforce_rules(db, matched_rules, record, contact, tasks)
+    await db.calls.insert_one(dict(record.model_dump(mode="json")))
     await notify_for_call(db, record)
     await log_audit(user, "call_simulated", "call", entity_id=record.id, metadata={"scenario": req.scenario})
     if appointment:

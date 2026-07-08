@@ -23,6 +23,8 @@ export const SCENARIO_PRESETS = [
   { id: "spam", label: "Spam / telemarketer", text: "Telemarketer trying to sell office supplies to the practice" },
   { id: "reschedule", label: "Reschedule appointment", text: "Client wants to reschedule an existing appointment to another day" },
   { id: "general_enquiry", label: "General enquiry", text: "Caller with a general enquiry about services offered and pricing" },
+  { id: "pricing", label: "Pricing enquiry (answers from KB)", text: "Caller asks how much it costs to get an individual tax return done" },
+  { id: "not_in_kb", label: "Niche question not in KB", text: "Caller asks a niche question about the audit treatment of crypto staking rewards inside an SMSF" },
 ];
 
 const RANDOM_NAMES = ["Olivia Bakker", "Sam Whiteley", "Jess Naidoo", "Connor Blake", "Priyanka Rao", "Ethan Marsh"];

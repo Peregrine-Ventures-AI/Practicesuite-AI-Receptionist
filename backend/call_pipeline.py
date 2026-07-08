@@ -41,7 +41,8 @@ JSON_SCHEMA_SPEC = """{
     "action_type": "callback" | "send_email" | "review_tax_question" | "follow_up_invoice" | "request_documents" | "book_appointment" | "escalate_to_accountant" | "update_client_record" | "review_urgent",
     "title": "string", "priority": "low" | "normal" | "high" | "urgent", "notes": "string"
   }],
-  "booked_slot_id": "slot_1" | null       // id of the offered slot actually booked during the call (only from the provided list), else null
+  "booked_slot_id": "slot_1" | null,      // id of the offered slot actually booked during the call (only from the provided list), else null
+  "kb_sources_used": ["KB1"]              // list of [KBn] knowledge base ids actually used to answer, [] if none
 }"""
 
 
