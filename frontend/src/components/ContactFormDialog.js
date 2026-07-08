@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import api, { formatApiError } from "../lib/api";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "./ui/dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -81,6 +81,9 @@ export const ContactFormDialog = ({ open, onOpenChange, contact, onSaved }) => {
           <DialogTitle className="font-heading text-lg font-medium tracking-tight">
             {isEdit ? "Edit contact" : "New contact"}
           </DialogTitle>
+          <DialogDescription className="text-xs text-zinc-500">
+            {isEdit ? "Update this contact's details." : "Add a client, lead or supplier to the practice."}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4" data-testid="contact-form">
           <div className="grid grid-cols-2 gap-3">
