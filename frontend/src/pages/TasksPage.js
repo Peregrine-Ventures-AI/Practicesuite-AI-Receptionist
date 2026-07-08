@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import api, { formatApiError } from "../lib/api";
 import { useAuth, MANAGER_ROLES } from "../context/AuthContext";
-import { TaskFormDialog, STATUSES } from "../components/TaskFormDialog";
+import { TaskFormDialog, STATUSES, ESCALATION_TYPES } from "../components/TaskFormDialog";
 import { PriorityBadge, StatusBadge, PRIORITY_RANK } from "../components/CallBadges";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -37,7 +37,7 @@ export default function TasksPage() {
   const [total, setTotal] = useState(0);
   const [users, setUsers] = useState([]);
   const [view, setView] = useState("table"); // table | kanban
-  const [filters, setFilters] = useState({ status: "all", priority: "all", assigned_to: "all", action_type: "all", search: "", due_from: "", due_to: "" });
+  const [filters, setFilters] = useState({ status: "all", priority: "all", assigned_to: "all", action_type: "all", escalation_type: "all", search: "", due_from: "", due_to: "" });
   const [formOpen, setFormOpen] = useState(false);
   const [editTask, setEditTask] = useState(null);
 
@@ -45,7 +45,7 @@ export default function TasksPage() {
 
   const load = useCallback(async () => {
     const params = { limit: 200 };
-    ["status", "priority", "assigned_to", "action_type"].forEach((k) => {
+    ["status", "priority", "assigned_to", "action_type", "escalation_type"].forEach((k) => {
       if (filters[k] !== "all") params[k] = filters[k];
     });
     if (filters.search.trim()) params.search = filters.search.trim();
@@ -136,6 +136,7 @@ export default function TasksPage() {
         <FilterSelect testId="tasks-assignee-filter" value={filters.assigned_to} onChange={setF("assigned_to")} placeholder="All assignees"
           options={users.map((u) => ({ value: u.id, label: u.name }))} />
         <FilterSelect testId="tasks-action-type-filter" value={filters.action_type} onChange={setF("action_type")} placeholder="All action types" options={ACTION_TYPES} />
+        <FilterSelect testId="tasks-escalation-filter" value={filters.escalation_type} onChange={setF("escalation_type")} placeholder="All escalations" options={ESCALATION_TYPES} />
         <input data-testid="tasks-due-from" type="date" className="h-9 rounded-md border border-zinc-800 bg-zinc-900 px-2 text-xs text-zinc-300 focus:border-zinc-400 focus:outline-none"
           value={filters.due_from} onChange={(e) => setF("due_from")(e.target.value)} />
         <input data-testid="tasks-due-to" type="date" className="h-9 rounded-md border border-zinc-800 bg-zinc-900 px-2 text-xs text-zinc-300 focus:border-zinc-400 focus:outline-none"
@@ -147,14 +148,14 @@ export default function TasksPage() {
           <table className="w-full border-collapse text-sm" data-testid="tasks-table">
             <thead>
               <tr className="border-b border-white/10 bg-[#141416]">
-                {["Task", "Assignee", "Action type", "Priority", "Status", "Due", "Call", ""].map((h, i) => (
+                {["Task", "Assignee", "Action type", "Escalation", "Priority", "Status", "Due", "Call", ""].map((h, i) => (
                   <th key={i} className="whitespace-nowrap px-3 py-2.5 text-left text-[10px] font-medium uppercase tracking-[0.12em] text-zinc-500">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {sorted.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-10 text-center text-zinc-500" data-testid="tasks-empty-state">No tasks found.</td></tr>
+                <tr><td colSpan={9} className="px-4 py-10 text-center text-zinc-500" data-testid="tasks-empty-state">No tasks found.</td></tr>
               ) : (
                 sorted.map((t) => (
                   <tr key={t.id} data-testid={`task-row-${t.id}`}
@@ -165,6 +166,16 @@ export default function TasksPage() {
                     </td>
                     <td className="px-3 py-2 text-xs text-zinc-400">{userName(t.assigned_to)}</td>
                     <td className="px-3 py-2 font-mono-data text-[10px] uppercase tracking-[0.05em] text-zinc-500">{(t.action_type || "—").replace(/_/g, " ")}</td>
+                    <td className="px-3 py-2" data-testid={`task-escalation-${t.id}`}>
+                      {t.escalation_type ? (
+                        <>
+                          <span className="font-mono-data text-[10px] uppercase tracking-[0.05em] text-amber-400">{t.escalation_type.replace(/_/g, " ")}</span>
+                          {t.preferred_contact_method && (
+                            <p className="font-mono-data text-[9px] text-zinc-600">via {t.preferred_contact_method.replace(/_/g, " ")}</p>
+                          )}
+                        </>
+                      ) : <span className="text-xs text-zinc-700">—</span>}
+                    </td>
                     <td className="px-3 py-2"><PriorityBadge value={t.priority} /></td>
                     <td className="px-3 py-2">
                       <div className="w-36">

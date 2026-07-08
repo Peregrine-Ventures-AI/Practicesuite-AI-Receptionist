@@ -34,6 +34,7 @@ async def list_tasks(
     priority: Optional[str] = None,
     assigned_to: Optional[str] = None,
     action_type: Optional[str] = None,
+    escalation_type: Optional[str] = None,
     source_call_id: Optional[str] = None,
     contact_id: Optional[str] = None,
     due_from: Optional[str] = None,
@@ -54,6 +55,8 @@ async def list_tasks(
         query["assigned_to"] = assigned_to
     if action_type:
         query["action_type"] = action_type
+    if escalation_type:
+        query["escalation_type"] = escalation_type
     if source_call_id:
         query["source_call_id"] = source_call_id
     if contact_id:

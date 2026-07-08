@@ -19,6 +19,17 @@ def _call_scope(user: dict) -> dict:
     return {"practice_id": user.get("practice_id"), "assigned_to": user["id"]}
 
 
+async def _wa_message_count(base: dict, since_iso: str) -> int:
+    match = {"practice_id": base["practice_id"]} if base.get("practice_id") else {}
+    res = await db.wa_conversations.aggregate([
+        {"$match": match},
+        {"$unwind": "$messages"},
+        {"$match": {"messages.timestamp": {"$gte": since_iso}}},
+        {"$count": "n"},
+    ]).to_list(1)
+    return res[0]["n"] if res else 0
+
+
 async def _call_metrics(base: dict, since_iso: str) -> dict:
     q = {**base, "created_at": {"$gte": since_iso}}
 
@@ -40,7 +51,7 @@ async def _call_metrics(base: dict, since_iso: str) -> dict:
         "callback_requests": await count({"outcome": "callback_requested"}),
         "unresolved": await count({"outcome": {"$in": ["escalated", "callback_requested"]}}),
         "outbound_calls": await count({"direction": "outbound"}),
-        "whatsapp_messages": 0,  # placeholder until the WhatsApp phase
+        "whatsapp_messages": await _wa_message_count(base, since_iso),
     }
 
 

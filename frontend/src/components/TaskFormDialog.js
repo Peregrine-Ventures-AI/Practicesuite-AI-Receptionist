@@ -17,9 +17,12 @@ const selectCls = "h-9 w-full border-zinc-800 bg-zinc-900 text-sm text-zinc-200 
 const EMPTY = {
   title: "", description: "", assigned_to: null, contact_id: null,
   due_date: "", priority: "normal", status: "new", tags: [], internal_notes: "",
+  escalation_type: null,
 };
 
 export const STATUSES = ["new", "assigned", "in_progress", "waiting_on_client", "waiting_on_staff", "completed", "closed", "cancelled"];
+export const ESCALATION_TYPES = ["accountant_escalation", "urgent_callback", "general_callback",
+  "billing_follow_up", "missing_documents", "admin_follow_up"];
 
 export const TaskFormDialog = ({ open, onOpenChange, task, defaults, onSaved }) => {
   const { user } = useAuth();
@@ -54,6 +57,7 @@ export const TaskFormDialog = ({ open, onOpenChange, task, defaults, onSaved }) 
               assigned_to: form.assigned_to, contact_id: form.contact_id,
               due_date: form.due_date || null, priority: form.priority,
               status: form.status, tags: form.tags, internal_notes: form.internal_notes || null,
+              escalation_type: form.escalation_type,
             };
         await api.patch(`/tasks/${task.id}`, payload);
         toast.success("Task updated");
@@ -155,6 +159,18 @@ export const TaskFormDialog = ({ open, onOpenChange, task, defaults, onSaved }) 
                 </SelectContent>
               </Select>
             </div>
+          </div>
+          <div>
+            <label className={labelCls}>Escalation type</label>
+            <Select value={form.escalation_type || "none"} onValueChange={setSel("escalation_type")} disabled={restricted}>
+              <SelectTrigger data-testid="task-escalation-select" className={selectCls}><SelectValue /></SelectTrigger>
+              <SelectContent className="border-white/10 bg-[#1C1C1F] text-zinc-200">
+                <SelectItem value="none">None</SelectItem>
+                {ESCALATION_TYPES.map((v) => (
+                  <SelectItem key={v} value={v}>{v.replace(/_/g, " ")}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <label className={labelCls}>Internal notes</label>

@@ -32,6 +32,15 @@ class CallOutcome(str, Enum):
     escalated = "escalated"
     callback_requested = "callback_requested"
     no_action = "no_action"
+    # Outbound campaign outcomes (Phase 5)
+    answered = "answered"
+    no_answer = "no_answer"
+    voicemail_left = "voicemail_left"
+    promised_payment = "promised_payment"
+    disputed_invoice = "disputed_invoice"
+    wrong_number = "wrong_number"
+    follow_up_required = "follow_up_required"
+    documents_promised = "documents_promised"
 
 
 class Sentiment(str, Enum):
@@ -80,13 +89,17 @@ class SuggestedAction(BaseModel):
     title: str
     priority: Priority
     notes: str = ""
+    preferred_callback_time: Optional[str] = None
+    preferred_contact_method: Optional[str] = None
 
 
 class CallAnalysis(BaseModel):
     """Strict structured output produced by the LLM pipeline."""
     model_config = ConfigDict(extra="ignore")
 
-    transcript: List[TranscriptTurn] = Field(min_length=8, max_length=20)
+    # 8-20 turns enforced via LLM prompt for inbound sims; outbound templated calls
+    # (voicemail=1 turn, no_answer=0) are legitimately shorter, so no hard min here.
+    transcript: List[TranscriptTurn] = Field(max_length=40)
     summary: str = Field(min_length=10)
     action_summary: List[str] = Field(default_factory=list)
     category: CallCategory
@@ -99,6 +112,7 @@ class CallAnalysis(BaseModel):
     suggested_actions: List[SuggestedAction] = Field(default_factory=list)
     booked_slot_id: Optional[str] = None
     kb_sources_used: List[str] = Field(default_factory=list)
+    kb_gap: Optional[str] = None  # topic the KB could not answer (Phase 6 gap reports)
 
 
 class SimulateCallRequest(BaseModel):
@@ -125,6 +139,8 @@ class CallRecord(CallAnalysis):
     internal_notes: Optional[str] = None
     reviewed: bool = False
     appointment_id: Optional[str] = None
+    campaign_id: Optional[str] = None
+    generation_mode: Optional[str] = None  # "llm" | "template" for simulated outbound calls
     kb_sources: List[dict] = Field(default_factory=list)      # [{id, title, used}]
     rules_applied: List[dict] = Field(default_factory=list)   # [{id, name, action}]
 
@@ -213,6 +229,7 @@ class ContactBase(BaseModel):
     assigned_accountant_id: Optional[str] = None
     preferred_contact_method: ContactMethod = "phone"
     notes: Optional[str] = None
+    whatsapp_opt_in: bool = True
 
 
 class ContactCreate(ContactBase):
@@ -220,6 +237,7 @@ class ContactCreate(ContactBase):
 
 
 class ContactUpdate(BaseModel):
+    whatsapp_opt_in: Optional[bool] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     business_name: Optional[str] = None
@@ -301,6 +319,9 @@ class TaskBase(BaseModel):
     status: TaskStatus = "new"
     tags: List[str] = Field(default_factory=list)
     internal_notes: Optional[str] = None
+    escalation_type: Optional[str] = None
+    preferred_callback_time: Optional[str] = None
+    preferred_contact_method: Optional[str] = None
 
 
 class TaskCreate(TaskBase):
@@ -318,6 +339,7 @@ class TaskUpdate(BaseModel):
     status: Optional[TaskStatus] = None
     tags: Optional[List[str]] = None
     internal_notes: Optional[str] = None
+    escalation_type: Optional[str] = None
 
 
 class Task(TaskBase):
@@ -656,6 +678,117 @@ class Rule(RuleBase):
 
 class RuleReorderRequest(BaseModel):
     ordered_ids: List[str]
+
+
+# ---------------- Phase 5: Outbound Campaigns & WhatsApp ----------------
+
+CampaignType = Literal["invoice_reminder", "overdue_invoice", "appointment_reminder",
+                       "missing_documents", "tax_return_info", "bas_lodgement",
+                       "engagement_letter", "onboarding", "ato_payment_plan", "general_checkin"]
+CampaignStatus = Literal["draft", "scheduled", "running", "completed", "paused", "cancelled"]
+VoiceProviderType = Literal["simulated", "elevenlabs", "retell"]
+FallbackChannel = Literal["none", "sms", "email", "whatsapp"]
+
+
+class CampaignTarget(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    contact_id: str
+    phone: Optional[str] = None
+    attempts: int = 0
+    status: Literal["pending", "retry_pending", "called"] = "pending"
+    last_outcome: Optional[str] = None
+    last_call_id: Optional[str] = None
+    generation_mode: Optional[str] = None  # "llm" | "template"
+    last_attempt_at: Optional[str] = None
+    next_retry_at: Optional[str] = None
+
+
+class CampaignBase(BaseModel):
+    name: str = Field(min_length=1)
+    campaign_type: CampaignType
+    script_id: Optional[str] = None      # pick from Scripts module
+    script_text: Optional[str] = None    # or custom text
+    voice_provider: VoiceProviderType = "simulated"
+    schedule_at: Optional[str] = None    # None = run now (manually)
+    max_attempts: int = Field(default=2, ge=1, le=5)
+    retry_interval_minutes: int = Field(default=60, ge=5)
+    fallback_channel: FallbackChannel = "none"  # recorded only — MOCKED
+    follow_up_assignee: Optional[str] = None
+
+
+class CampaignCreate(CampaignBase):
+    contact_ids: List[str] = Field(default_factory=list)
+
+
+class CampaignUpdate(BaseModel):
+    name: Optional[str] = None
+    campaign_type: Optional[CampaignType] = None
+    script_id: Optional[str] = None
+    script_text: Optional[str] = None
+    voice_provider: Optional[VoiceProviderType] = None
+    schedule_at: Optional[str] = None
+    max_attempts: Optional[int] = None
+    retry_interval_minutes: Optional[int] = None
+    fallback_channel: Optional[FallbackChannel] = None
+    follow_up_assignee: Optional[str] = None
+    contact_ids: Optional[List[str]] = None
+
+
+class Campaign(CampaignBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    status: CampaignStatus = "draft"
+    targets: List[CampaignTarget] = Field(default_factory=list)
+    created_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+WAConversationStatus = Literal["open", "pending_ai", "pending_staff", "resolved"]
+
+
+class WAMessage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    direction: Literal["inbound", "outbound"]
+    sender: str  # "client" | "ai" | staff display name
+    text: str
+    timestamp: str
+    status: str = "simulated"  # all messaging is SIMULATED — no WhatsApp Business API
+
+
+class WAConversation(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    contact_id: Optional[str] = None
+    phone: str
+    status: WAConversationStatus = "open"
+    assigned_to: Optional[str] = None
+    tags: List[str] = Field(default_factory=list)
+    linked_task_ids: List[str] = Field(default_factory=list)
+    consent_opt_in: bool = True  # used when there is no linked contact
+    messages: List[WAMessage] = Field(default_factory=list)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    last_message_at: Optional[str] = None
+
+
+class WAConversationListItem(WAConversation):
+    contact_name: Optional[str] = None
+    assigned_to_name: Optional[str] = None
+    opt_in: bool = True  # effective opt-in (contact-level wins)
+
+
+class WATemplate(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    name: str
+    body: str
+    approval_status: Literal["draft", "approved"] = "draft"
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 SimulateCallResponse.model_rebuild()

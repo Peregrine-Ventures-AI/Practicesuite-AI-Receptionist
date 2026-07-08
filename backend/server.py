@@ -24,6 +24,8 @@ from routes_appointments import router as appointments_router  # noqa: E402
 from routes_calendar import router as calendar_router  # noqa: E402
 from routes_kb import router as kb_router  # noqa: E402
 from routes_scripts import router as scripts_router  # noqa: E402
+from routes_outbound import router as outbound_router  # noqa: E402
+from routes_whatsapp import router as whatsapp_router  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -58,6 +60,8 @@ api_router.include_router(appointments_router)
 api_router.include_router(calendar_router)
 api_router.include_router(kb_router)
 api_router.include_router(scripts_router)
+api_router.include_router(outbound_router)
+api_router.include_router(whatsapp_router)
 
 app.include_router(api_router)
 
@@ -89,6 +93,10 @@ async def startup():
     await db.kb_article_versions.create_index([("article_id", 1), ("version", -1)])
     await db.scripts.create_index("practice_id")
     await db.rules.create_index([("practice_id", 1), ("priority_order", 1)])
+    await db.campaigns.create_index([("practice_id", 1), ("created_at", -1)])
+    await db.wa_conversations.create_index([("practice_id", 1), ("last_message_at", -1)])
+    await db.wa_templates.create_index("practice_id")
+    await db.calls.create_index("campaign_id")
     await seed_all(db)
 
 

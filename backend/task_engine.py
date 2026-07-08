@@ -24,6 +24,19 @@ DEFAULT_TASK_ROUTING = {
 
 DUE_OFFSET_DAYS = {"urgent": 0, "high": 1, "normal": 3, "low": 7}
 
+# Formalised escalation taxonomy (Phase 5): action_type -> escalation_type
+ESCALATION_BY_ACTION = {
+    "escalate_to_accountant": "accountant_escalation",
+    "review_tax_question": "accountant_escalation",
+    "review_urgent": "urgent_callback",
+    "callback": "general_callback",
+    "follow_up_invoice": "billing_follow_up",
+    "request_documents": "missing_documents",
+    "send_email": "admin_follow_up",
+    "book_appointment": "admin_follow_up",
+    "update_client_record": "admin_follow_up",
+}
+
 
 async def _first_user_with_role(db, practice_id: str, role: str):
     return await db.users.find_one({"practice_id": practice_id, "role": role}, {"_id": 0})
@@ -82,6 +95,8 @@ async def create_tasks_from_call(db, call, contact: dict = None, practice: dict 
             due_date=due,
             priority=priority,
             status="assigned" if assignee else "new",
+            escalation_type=ESCALATION_BY_ACTION.get(action_type),
+            preferred_contact_method=(contact or {}).get("preferred_contact_method") or "phone",
             practice_id=call.practice_id,
             created_by=None,
         )

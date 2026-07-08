@@ -28,7 +28,7 @@ JSON_SCHEMA_SPEC = """{
   "summary": "string",                    // 2-3 sentence summary of the call
   "action_summary": ["string"],           // short bullet-style list of actions needed
   "category": "new_client_enquiry" | "existing_client_enquiry" | "tax_return_appointment" | "bas_appointment" | "bookkeeping_enquiry" | "payroll_enquiry" | "smsf_enquiry" | "compliance_enquiry" | "ato_debt_enquiry" | "document_request" | "invoice_payment_enquiry" | "complaint" | "urgent_matter" | "supplier_call" | "spam" | "other",
-  "outcome": "resolved" | "appointment_booked" | "message_taken" | "escalated" | "callback_requested" | "no_action",
+  "outcome": "resolved" | "appointment_booked" | "message_taken" | "escalated" | "callback_requested" | "no_action" | "answered" | "no_answer" | "voicemail_left" | "promised_payment" | "disputed_invoice" | "wrong_number" | "follow_up_required" | "documents_promised",   // outbound-only values are listed after "no_action"; use them ONLY for outbound campaign calls
   "sentiment": "positive" | "neutral" | "negative" | "frustrated",
   "priority": "low" | "normal" | "high" | "urgent",
   "confidence_score": 0.0-1.0,            // float, how confident the classification is
@@ -39,10 +39,13 @@ JSON_SCHEMA_SPEC = """{
   },
   "suggested_actions": [{
     "action_type": "callback" | "send_email" | "review_tax_question" | "follow_up_invoice" | "request_documents" | "book_appointment" | "escalate_to_accountant" | "update_client_record" | "review_urgent",
-    "title": "string", "priority": "low" | "normal" | "high" | "urgent", "notes": "string"
+    "title": "string", "priority": "low" | "normal" | "high" | "urgent", "notes": "string",
+    "preferred_callback_time": "string|null",   // only if the caller mentioned a preferred time (e.g. "tomorrow morning")
+    "preferred_contact_method": "string|null"   // only if mentioned: phone/email/sms/whatsapp
   }],
   "booked_slot_id": "slot_1" | null,      // id of the offered slot actually booked during the call (only from the provided list), else null
-  "kb_sources_used": ["KB1"]              // list of [KBn] knowledge base ids actually used to answer, [] if none
+  "kb_sources_used": ["KB1"],             // list of [KBn] knowledge base ids actually used to answer, [] if none
+  "kb_gap": "string|null"                 // if the caller asked something the knowledge base could NOT answer, a short topic phrase describing the missing knowledge (e.g. "crypto staking in SMSF audit treatment"), else null
 }"""
 
 
@@ -71,6 +74,11 @@ HARD GUARDRAILS (never violate):
 2. The AI NEVER guesses or makes up an answer. If it does not know, it says so.
 3. If the caller asks a complex or personalised tax question, the AI politely explains it cannot advise on that, takes a detailed message, and promises a callback from the accountant (Karthik). In that case the "outcome" field MUST be exactly "escalated" or "message_taken" — never "resolved" or "callback_requested".
 4. For angry or frustrated callers, the AI stays calm, acknowledges the concern, and escalates or takes a message rather than arguing.
+
+OUTBOUND CALLS (when the scenario says the call is outbound):
+- The AI is MAKING the call on behalf of the practice. It greets, introduces itself and the practice, confirms it is speaking with the right person BEFORE discussing any details, states the purpose politely, and records the response.
+- Payment/invoice reminders are always polite and never threatening — mention the invoice only generally (no amounts unless provided), offer to resend it, offer help, accept the caller's response gracefully.
+- Use ONLY the outbound outcome values (answered, no_answer, voicemail_left, promised_payment, callback_requested, disputed_invoice, wrong_number, follow_up_required, documents_promised, escalated) for outbound calls.
 
 OUTPUT RULES:
 - Respond with a SINGLE raw JSON object only. No markdown, no code fences, no commentary before or after.

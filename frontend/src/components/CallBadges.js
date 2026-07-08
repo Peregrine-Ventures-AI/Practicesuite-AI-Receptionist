@@ -12,6 +12,9 @@ const TONE = {
 const OUTCOME_TONE = {
   resolved: "emerald", appointment_booked: "emerald", message_taken: "zinc",
   escalated: "red", callback_requested: "amber", no_action: "dim",
+  answered: "emerald", no_answer: "dim", voicemail_left: "zinc",
+  promised_payment: "emerald", disputed_invoice: "red", wrong_number: "dim",
+  follow_up_required: "amber", documents_promised: "emerald",
 };
 const SENTIMENT_TONE = { positive: "emerald", neutral: "zinc", negative: "amber", frustrated: "red" };
 const PRIORITY_TONE = { urgent: "red", high: "amber", normal: "zinc", low: "dim" };
