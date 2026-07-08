@@ -1,0 +1,134 @@
+{
+  "project_context": {
+    "name": "Practice Suite",
+    "target_audience": "Accounting practices (demo: KV Tax & Accounting, Australian firm)",
+    "domain_terminology": [
+      "ATO",
+      "BAS",
+      "SMSF"
+    ],
+    "design_archetype": "Swiss & High-Contrast mixed with Financial Trust (Linear/Karbon aesthetic)"
+  },
+  "theme_strategy": {
+    "mode": "dark",
+    "philosophy": "Dark mode primary with deep tinted greys (obsidian). 'Old Money Tech' aesthetic merged with 'Linear-style' dense data visualization. High contrast, precise 8px spacing, and modular components."
+  },
+  "typography": {
+    "rules": [
+      "No generic Sans-Serifs for headings (Inter/Roboto are banned for headings).",
+      "Use IBM Plex Mono for all financial figures, tax terminologies, and status badges."
+    ],
+    "fonts": {
+      "headings": {
+        "family": "Outfit, sans-serif",
+        "weight": "font-medium",
+        "tracking": "tracking-tight"
+      },
+      "body": {
+        "family": "Manrope, sans-serif",
+        "weight": "font-normal",
+        "tracking": "tracking-normal"
+      },
+      "data_and_badges": {
+        "family": "IBM Plex Mono, monospace",
+        "weight": "font-medium",
+        "tracking": "tracking-[0.1em]"
+      }
+    },
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl font-medium tracking-tight leading-none",
+      "h2": "text-2xl sm:text-3xl font-medium tracking-tight leading-tight",
+      "h3": "text-lg sm:text-xl font-medium tracking-tight",
+      "body": "text-sm leading-relaxed",
+      "labels": "text-xs font-medium uppercase tracking-[0.15em]"
+    }
+  },
+  "colors": {
+    "background": {
+      "app_shell": "#0A0A0B",
+      "sidebar": "#0E0E11",
+      "surface_1": "#141416",
+      "surface_2": "#1C1C1F",
+      "surface_hover": "#27272A"
+    },
+    "borders": {
+      "subtle": "rgba(255, 255, 255, 0.1)",
+      "focus": "rgba(255, 255, 255, 0.8)"
+    },
+    "text": {
+      "primary": "#FAFAFA",
+      "secondary": "#A1A1AA",
+      "tertiary": "#71717A",
+      "inverse": "#0A0A0B"
+    },
+    "accents": {
+      "primary": "#FAFAFA",
+      "muted": "#27272A",
+      "success": "#10B981",
+      "warning": "#F59E0B",
+      "danger": "#EF4444"
+    }
+  },
+  "visual_enhancers": {
+    "borders": "Use 1px crisp borders (border-collapse on tables/grids, no soft floating shadows). Example: border-white/10.",
+    "shadows": "Minimal. Avoid large drop shadows in dark mode. Use 1px inner highlights on interactive elements.",
+    "radii": "Very subtle. rounded-md (6px) max for cards, rounded-sm (4px) for inner elements. Nested radii must be strictly concentric.",
+    "surfaces": "Grid Borders: Expose the skeleton for the contacts table. Subtle borders on the right and bottom of every grid item."
+  },
+  "grids_and_layouts": {
+    "app_shell": "CSS Grid layout. Sidebar 240px fixed width. Topbar 64px fixed height. Main content area fills the rest.",
+    "contacts_table": "High Density layout. Use pure HTML table styled with Tailwind or grid-cols-12. Height ~40px per row. Every pixel utilized.",
+    "contact_detail": "Bento Grid Protocol - Mode B (High Density). 1/3 column for profile panel (sticky), 2/3 column for tabs (Calls, Appointments, Tasks, Notes).",
+    "spacing_scale": "Base 8px scale. Generous padding in empty states/coming soon placeholders, but dense padding (p-2 or p-3) in data tables."
+  },
+  "components_instructions": {
+    "sidebar": "Clean list, 14 items. Active state: bg-white/5 with a border-l-2 border-white. Inactive: text-zinc-400 hover:text-white hover:bg-white/5.",
+    "topbar": "Solid background #0A0A0B with a hard bottom border border-white/10. NO fully transparent backgrounds.",
+    "tabs": "Linear-style. No large colored pill backgrounds. Use plain text with a precise bottom border (2px) for the active state.",
+    "badges": "Essential for ATO/BAS/SMSF status. Mono font, border border-white/20, bg-white/5, text-xs uppercase px-2 py-1.",
+    "forms": "Inputs must have a dark background bg-zinc-900, border-zinc-800, focus:border-zinc-400. Labels must be clearly aligned above inputs.",
+    "coming_soon": "Minimalist placeholder. Center a subtle mono text string (e.g., '// MODULE UNAVAILABLE') with an ASCII art flair or muted dashed border."
+  },
+  "motion": {
+    "interactions": "Hover states must explicitly transition background-color and color. Use transition-colors duration-150.",
+    "page_transitions": "Subtle opacity fade-in for main content (animate-in fade-in duration-300).",
+    "accessibility": "Respect prefers-reduced-motion."
+  },
+  "accessibility": {
+    "contrast": "Ensure text meets APCA standards. Do not use grey-on-grey.",
+    "focus": "All focusable elements must have focus-visible:ring-1 focus-visible:ring-white focus-visible:outline-none.",
+    "test_ids": "All interactive elements MUST include data-testid (e.g., data-testid='login-demo-account-1', data-testid='nav-contacts', data-testid='contact-row-smith')."
+  },
+  "media": {
+    "image_urls": [
+      {
+        "url": "https://images.pexels.com/photos/9701960/pexels-photo-9701960.jpeg",
+        "description": "Dark geometric architecture. Use as a subtle, low-opacity background for the Login page.",
+        "category": "login_background"
+      },
+      {
+        "url": "https://images.pexels.com/photos/19098114/pexels-photo-19098114.jpeg",
+        "description": "Professional accountant headshot 1.",
+        "category": "avatar_demo_account"
+      },
+      {
+        "url": "https://images.pexels.com/photos/8250204/pexels-photo-8250204.jpeg",
+        "description": "Professional accountant headshot 2.",
+        "category": "avatar_demo_account"
+      }
+    ]
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "DO NOT apply universal transition (e.g., transition: all). Always add transitions for specific properties.",
+    "DO NOT center align the app container (.App { text-align: center; } is forbidden).",
+    "All interactive and key informational elements MUST include a data-testid attribute (kebab-case, role-based).",
+    "Use Phosphor Icons (yarn add @phosphor-icons/react) for crisp, professional iconography suited for dense dashboards.",
+    "Use sonner for toast notifications.",
+    "Never use placeholder text for images. Use the provided image_urls.",
+    "Create depth through layered design elements with z-index hierarchy and crisp 1px borders, rather than muddy drop shadows.",
+    "In the App shell, ensure the topbar does not have a completely transparent background.",
+    "Use .js files for React components (NOT .tsx), and omit TypeScript typings.",
+    "Build Shadcn components by customizing standard HTML/Tailwind rather than installing massive packages, or strictly configure Shadcn via the CLI to output JS.",
+    "When building the Contacts form, organize the layout neatly using a grid for multiple fields (e.g., First Name, Last Name side-by-side)."
+  ]
+}
