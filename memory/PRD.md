@@ -60,9 +60,21 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 - Call detail: "appointment booked — view" chip; Simulate dialog: "Appointment booked in calendar" box + View-in-calendar link; Dashboard: Appointments + Cancellations cards (real metrics)
 - Tested: 18/18 backend + full frontend E2E pass, zero issues (test_reports/iteration_4.json)
 
+### Phase 4 ✅ (Knowledge Base & Scripts/Rules wired into the AI — completed 2026-02)
+- KB module (routes_kb.py): categories (7 seeded), articles with markdown body + live preview (react-markdown), tags, effective_date, internal_notes (never sent to AI), ai_readable flag
+- Approval workflow: draft → pending_approval → approved → archived; ANY edit to approved/pending resets to draft + clears approved_by; reception_manager creates/edits/submits, practice_admin+ approves/rejects/archives; all transitions audit-logged
+- Version history: every PUT snapshots to kb_article_versions; list + view (rendered markdown) + one-click restore (creates new draft version)
+- Attachments: pdf/docx/txt/csv ≤10MB to /app/backend/uploads/kb; text auto-extracted (pypdf/python-docx/plain) into extracted_text → AI-readable; download/delete endpoints; graceful attachment-only fallback with note
+- KnowledgeRetriever (knowledge_retriever.py): keyword/tag scoring (tags x4, title x3, body+attachments x1) over approved+ai_readable+effective articles only; top-5 injected as [KBn] blocks with strict "answer ONLY from this, never guess" instructions; LLM reports kb_sources_used; swappable for embeddings later
+- Scripts (11 seeded): CRUD + active toggle (manager roles); greeting always injected + top-2 context-matched
+- Rules (10 seeded, routes_scripts.py + rule_engine.py): structured trigger (call_category/keyword/caller_type/after_hours) + action (8 types) + action_params; up/down reorder (priority_order); admin-only writes; injected as IF/THEN directives pre-call, matched post-call, and ENFORCED (forced priority via max-rank, guaranteed escalation task w/ dedup, assignment) regardless of LLM output
+- Calls now store kb_sources [{id,title,used}] + rules_applied [{id,name,action}]; call detail "AI answer sources" panel (used/retrieved chips, links, amber rule chips); 2 new simulate presets (pricing / not-in-KB)
+- Verified live: pricing sim quoted exact KB prices ($180/$280) citing Pricing Guide used=true + pricing rule; crypto-SMSF sim refused to guess (message_taken); complaint sim forced high priority + practice_admin task via enforcement; drafts never leak into kb_sources
+- Tested: 12/12 backend + full frontend E2E pass, zero issues (test_reports/iteration_5.json)
+
 ## Backlog / Next Phases
-- P0 (done): Phase 2 calls core ✅; Phase 3 appointments & calendar ✅
-- P1: per-staff availability EDITOR UI (Settings phase), appointment reminders/confirmation emails, Knowledge Base, Scripts & Rules
+- P0 (done): Phase 2 calls core ✅; Phase 3 appointments & calendar ✅; Phase 4 KB & scripts/rules ✅
+- P1: per-staff availability EDITOR UI (Settings phase), notification placeholders incl. SMS/email appointment reminders (PARKED for Phase 6 settings — real Twilio/Resend out of approved scope), embeddings-based KB retrieval upgrade path
 - P1 hardening (from code review): Redis-backed rate limiter before multi-worker, IP-based lockout in addition to email, explicit practice_id param for super_admin contact creation, tighten CORS origins; _enrich → aggregation pipeline at scale
 - P2: Knowledge Base, Scripts & Rules, Outbound, WhatsApp, Reports (Phase 6 — note: user parked the "weekly missed-revenue report" idea for Phase 6 discussion), Integrations, Settings UI, Audit Log viewer
 - P2: real voice-provider integration through CallSimulationPipeline
