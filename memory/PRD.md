@@ -72,11 +72,25 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 - Verified live: pricing sim quoted exact KB prices ($180/$280) citing Pricing Guide used=true + pricing rule; crypto-SMSF sim refused to guess (message_taken); complaint sim forced high priority + practice_admin task via enforcement; drafts never leak into kb_sources
 - Tested: 12/12 backend + full frontend E2E pass, zero issues (test_reports/iteration_5.json)
 
+### Phase 5 ✅ (Outbound Campaigns, WhatsApp module, Escalation formalisation — completed 2026-02)
+- Outbound campaigns (routes_outbound.py + campaign_engine.py): CRUD, 10 campaign types, script from Scripts module or custom text, voice_provider (simulated real / elevenlabs+retell MOCKED → 409 on run), schedule_at (manual trigger this phase), max_attempts + retry_interval_minutes, fallback_channel (MOCKED, recorded only), follow_up_assignee
+- Batch engine: 5 targets/run; ≤3 live LLM calls per batch (direction=outbound via CallSimulationPipeline + OUTBOUND_CONTEXT), rest templated variations (7 outcome templates); ~30% no-connect roll (no_answer/voicemail, never consumes LLM budget) → retry_pending w/ next_retry_at while attempts remain; per-target incremental DB persistence so UI polls live progress; calls stored with campaign_id + generation_mode
+- Follow-up automation: disputed_invoice/callback_requested/escalated/follow_up_required outcomes auto-create tasks (escalation_type + priority mapped, assigned to follow_up_assignee or auto-routed) + notification
+- CSV upload (POST /api/campaigns/parse-csv): maps rows by normalized phone to existing contacts, creates placeholder lead contacts for unknowns, skips invalid rows
+- WhatsApp module (routes_whatsapp.py + whatsapp_ai.py) — ALL SIMULATED, clearly labelled: conversations w/ embedded messages, statuses (open/pending_ai/pending_staff/resolved), on-demand KB-grounded AI suggest (staff must review+send, same guardrails as calls), simulate-inbound (LLM-generated client msg), escalate-to-task (admin_follow_up + notification + linked_task_ids), templates CRUD w/ approval (admin-only status change), settings.whatsapp.require_template_approval toggle enforced on send (409 for unapproved), opt-out: contact.whatsapp_opt_in=false blocks outbound w/ 409 (seeded: Mark Nguyen)
+- Escalation formalisation: task_engine.ESCALATION_BY_ACTION auto-sets escalation_type + preferred_contact_method (from contact) on all call-created tasks; GET /api/tasks?escalation_type= filter; taxonomy: accountant_escalation, urgent_callback, general_callback, billing_follow_up, missing_documents, admin_follow_up
+- Dashboard: whatsapp_messages metric now live (aggregation over wa_conversations.messages timestamps); outbound_calls already counted
+- Frontend: OutboundPage (cards w/ progress bars + outcome breakdown), CampaignDetailPage (prominent progress card, live 2s polling during batch run, running banner, batch-result panel w/ LLM/templated chips, targets table, pause/cancel/delete/edit), CampaignFormDialog (script picker, contact multi-select + CSV upload, retry settings), WhatsAppPage (two-pane inbox, bubbles, composer w/ template picker + Suggest reply + opt-out banner), WhatsAppDialogs (templates manager + approval toggle, simulate-inbound), TasksPage escalation filter + column, TaskFormDialog escalation select
+- Model relaxation: CallAnalysis.transcript min_length=8 removed (outbound voicemail=1 turn / no_answer=0 legit); LLM prompt still asks 8-20 for inbound
+- Seeds (seed_phase5.py, idempotent): "July invoice reminders" completed campaign (5 targets, mixed outcomes incl. disputed_invoice task) + "August appointment reminders" draft, 5 WA templates (4 approved, 1 draft), 5 WA conversations (incl. opted-out Mark Nguyen + unknown number), whatsapp settings
+- Tested: 14/14 backend + full frontend E2E pass, zero product bugs (test_reports/iteration_6.json; regression suite backend/tests/test_phase5_backend.py)
+
 ## Backlog / Next Phases
-- P0 (done): Phase 2 calls core ✅; Phase 3 appointments & calendar ✅; Phase 4 KB & scripts/rules ✅
+- P0 (done): Phase 2 calls core ✅; Phase 3 appointments & calendar ✅; Phase 4 KB & scripts/rules ✅; Phase 5 outbound + WhatsApp + escalations ✅
+- P0 next (Phase 6): Reports & Analytics, Settings UI (incl. task routing editor, per-staff availability editor), Audit Log viewer, finalize Dashboard — include kb_gap tracking on calls for unanswered questions (user-requested), revisit "weekly missed-revenue report" idea (user parked for Phase 6)
 - P1: per-staff availability EDITOR UI (Settings phase), notification placeholders incl. SMS/email appointment reminders (PARKED for Phase 6 settings — real Twilio/Resend out of approved scope), embeddings-based KB retrieval upgrade path
 - P1 hardening (from code review): Redis-backed rate limiter before multi-worker, IP-based lockout in addition to email, explicit practice_id param for super_admin contact creation, tighten CORS origins; _enrich → aggregation pipeline at scale
-- P2: Knowledge Base, Scripts & Rules, Outbound, WhatsApp, Reports (Phase 6 — note: user parked the "weekly missed-revenue report" idea for Phase 6 discussion), Integrations, Settings UI, Audit Log viewer
+- P2: Knowledge Base ✅, Scripts & Rules ✅, Outbound ✅, WhatsApp ✅ — remaining: Reports, Integrations, Settings UI, Audit Log viewer (Phase 6/7)
 - P2: real voice-provider integration through CallSimulationPipeline
 
 ## Notes for future agents
