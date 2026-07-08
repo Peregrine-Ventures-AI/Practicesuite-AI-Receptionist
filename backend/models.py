@@ -143,6 +143,8 @@ class CallRecord(CallAnalysis):
     generation_mode: Optional[str] = None  # "llm" | "template" for simulated outbound calls
     kb_sources: List[dict] = Field(default_factory=list)      # [{id, title, used}]
     rules_applied: List[dict] = Field(default_factory=list)   # [{id, name, action}]
+    external_call_id: Optional[str] = None  # correlation id from live voice-provider webhooks
+    recording_url: Optional[str] = None
 
 
 # ---------------- Phase 1: Auth, Practices, Contacts, Audit ----------------
@@ -158,6 +160,15 @@ class UserPublic(BaseModel):
     role: Role
     practice_id: Optional[str] = None
     title: Optional[str] = None
+    active: bool = True
+
+
+class UserUpdate(BaseModel):
+    name: Optional[str] = None
+    role: Optional[Role] = None
+    title: Optional[str] = None
+    active: Optional[bool] = None
+    password: Optional[str] = Field(default=None, min_length=8)
 
 
 class UserCreate(BaseModel):

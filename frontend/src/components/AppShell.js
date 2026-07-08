@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   SquaresFour, PhoneCall, CheckSquare, CalendarCheck, CalendarBlank,
   AddressBook, BookOpen, ListChecks, PhoneOutgoing, WhatsappLogo,
   ChartBar, PlugsConnected, Gear, ClockCounterClockwise,
-  MagnifyingGlass, SignOut, CaretDown, Waveform,
+  SignOut, CaretDown, Waveform, List, X,
 } from "@phosphor-icons/react";
 import { useAuth, ADMIN_ROLES, ROLE_LABELS } from "../context/AuthContext";
 import { NotificationsBell } from "./NotificationsBell";
+import { GlobalSearch } from "./GlobalSearch";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -32,6 +34,7 @@ const NAV_ITEMS = [
 export const AppShell = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const visibleItems = NAV_ITEMS.filter(
     (item) => !item.roles || item.roles.includes(user.role)
@@ -43,15 +46,29 @@ export const AppShell = () => {
   };
 
   return (
-    <div className="grid min-h-screen grid-cols-[240px_1fr] bg-[#0A0A0B] text-zinc-50">
+    <div className="min-h-screen bg-[#0A0A0B] text-zinc-50 lg:grid lg:grid-cols-[240px_1fr]">
+      {/* Mobile backdrop */}
+      {mobileNavOpen && (
+        <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" data-testid="mobile-nav-backdrop"
+          onClick={() => setMobileNavOpen(false)} />
+      )}
       {/* Sidebar */}
-      <aside className="sticky top-0 flex h-screen flex-col border-r border-white/10 bg-[#0E0E11]" data-testid="app-sidebar">
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex h-screen w-60 flex-col border-r border-white/10 bg-[#0E0E11] transition-transform duration-200 lg:sticky lg:top-0 lg:translate-x-0 ${
+          mobileNavOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+        data-testid="app-sidebar"
+      >
         <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-5">
           <Waveform size={22} weight="bold" className="text-emerald-400" />
           <div>
             <p className="font-heading text-sm font-semibold tracking-tight leading-none">Practice Suite</p>
             <p className="mt-1 font-mono-data text-[10px] uppercase tracking-[0.15em] text-zinc-500">AI Receptionist</p>
           </div>
+          <button data-testid="mobile-nav-close" onClick={() => setMobileNavOpen(false)}
+            className="ml-auto text-zinc-500 transition-colors duration-150 hover:text-white lg:hidden">
+            <X size={16} />
+          </button>
         </div>
         <nav className="flex-1 overflow-y-auto py-3">
           {visibleItems.map((item) => {
@@ -63,6 +80,7 @@ export const AppShell = () => {
                 to={item.path}
                 end={item.end}
                 data-testid={testId}
+                onClick={() => setMobileNavOpen(false)}
                 className={({ isActive }) =>
                   `flex items-center gap-3 border-l-2 px-5 py-2 text-sm transition-colors duration-150 ${
                     isActive
@@ -85,15 +103,13 @@ export const AppShell = () => {
       {/* Main */}
       <div className="flex min-w-0 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-white/10 bg-[#0A0A0B] px-6" data-testid="app-topbar">
-          <div className="relative w-80">
-            <MagnifyingGlass size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-            <input
-              data-testid="global-search-input"
-              placeholder="Search (coming soon)…"
-              disabled
-              className="h-9 w-full rounded-md border border-zinc-800 bg-zinc-900 pl-9 pr-3 text-sm text-zinc-300 placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none disabled:cursor-not-allowed"
-            />
+        <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#0A0A0B] px-4 lg:px-6" data-testid="app-topbar">
+          <div className="flex min-w-0 items-center gap-3">
+            <button data-testid="mobile-nav-toggle" onClick={() => setMobileNavOpen(true)}
+              className="text-zinc-400 transition-colors duration-150 hover:text-white lg:hidden">
+              <List size={20} />
+            </button>
+            <GlobalSearch />
           </div>
           <div className="flex items-center gap-2">
             <NotificationsBell />

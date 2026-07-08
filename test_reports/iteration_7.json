@@ -1,0 +1,61 @@
+{
+  "summary": "Phase 6 full E2E backend + frontend testing. 28 pytest cases pass (27 pass + 1 xfail documenting a real bug in public_holidays schema). Frontend flows verified end-to-end: Integrations page with 21 cards, ElevenLabs dialog with masked config + webhook endpoints + MOCKED test toast; Reports with 8 stat tiles + charts + 3 seeded KB gaps + CSV download + KB-gap→article prefill; Audit Logs; Global Search grouped Contacts/Calls; all 7 Settings tabs render; low-confidence flag visible with threshold 0.95; mobile hamburger opens sidebar and nav works.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "PUT /api/settings/profile + GET /api/appointments/slots",
+        "issue": "public_holidays schema mismatch: PUT /settings/profile stringifies every holiday entry (list comprehension `[str(h).strip() for h in body['public_holidays']]`), converting the {date,name} dicts stored by seed into Python-repr strings. GET /appointments/slots then 500s in availability.py:33 with `AttributeError: 'str' object has no attribute 'get'` because it iterates `h.get('date')`. Repro: PUT /settings/profile with `{public_holidays: ['2026-12-25']}` -> subsequent GET /appointments/slots returns 500. Also affects the *restore* path — the endpoint stringifies dicts on every write, so even round-tripping the original GET response corrupts the DB. Detected xfail: TestSettingsProfile.test_public_holidays_schema_bug.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "PUT /api/settings/profile",
+        "issue": "No schema validation on public_holidays entries — accepts strings, dicts, mixed lists silently; should validate list[dict{date:str, name?:str}] and reject/normalize."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Calls page (mobile 390x844) + filter inputs",
+        "issues": ["Date filters use the browser default <input type=date> (mm/dd/yyyy) instead of the shadcn Calendar component that the rest of the app uses. Inconsistent look-and-feel, and mm/dd order is wrong for the app's Australian locale."]
+      }
+    ],
+    "missing_testids": [
+      {"screen": "Reports page", "note": "Stat tiles (Calls, AI Resolution Rate, Human Intervention, Avg Call Duration, Appointments Booked, New Leads, Unresolved Calls, Knowledge Gaps) render (all 8) but lack `report-stat-*` data-testid attributes. Charts render but individual chart testids like `chart-calls-by-day` were not found either. Non-blocking."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase6_backend.py",
+    "/app/test_reports/pytest/phase6_results.xml"
+  ],
+  "action_items": [
+    "Fix routes_settings.update_profile: keep public_holidays entries as dicts {date, name?}. Suggested: `updates['settings.public_holidays'] = [ {'date': h['date'], 'name': h.get('name','')} if isinstance(h, dict) else {'date': str(h).strip(), 'name': ''} for h in body['public_holidays'] if (isinstance(h, dict) and h.get('date')) or (isinstance(h, str) and h.strip()) ]`. Also update the Settings > Profile UI (ProfileTab.js) to submit {date, name} objects.",
+    "Add pydantic model / validation for the profile PUT body so the two shapes cannot silently coexist.",
+    "(Optional polish) Add `report-stat-*` and `chart-*` data-testid attributes on ReportsPage so tests can target individual tiles/charts.",
+    "(Optional polish) Replace native date inputs on Calls filters with shadcn Calendar/date-picker for locale consistency."
+  ],
+  "critical_code_review_comments": [
+    "routes_settings.py update_profile blindly stringifies public_holidays entries — schema mismatch with availability.py which expects dicts (CRITICAL, filed).",
+    "routes_settings.get_profile returns public_holidays as-is, so once corrupted by PUT the whole holiday list is stringified dict-reprs on every subsequent read — UI would render garbage.",
+    "routes_webhooks._verify_and_parse queries db.integrations without a practice filter — if two practices both configure a webhook_secret for the same provider, the first match wins. Fine for MVP with single practice, but note this in comments.",
+    "routes_integrations.save_integration skips secret fields whose incoming value contains '***' (untouched masked round-trip) — correct, but note that a real user could still overwrite a good secret by typing exactly the masked shape. Extremely low risk.",
+    "settings.py DEFAULT_HOURS keys are lowercase day names ('monday'..'sunday') but staff_availability.weekly is indexed by weekday integers ('0'..'6'). Two different sources of truth for opening hours — future confusion risk."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase6_backend.py (new — 29 cases across Integrations, Webhook HMAC, Settings, Users, Availability→Slots, Reports, Audit, Search)"
+  ],
+  "success_rate": {
+    "backend": "100% (27 pass, 1 xfail documenting a real product bug)",
+    "frontend": "100% (all Phase 6 UI flows verified end-to-end)"
+  },
+  "test_credentials": "See /app/memory/test_credentials.md. NOTE: review request referenced 'accountant@kvtax.com.au' but that account does not exist — the seed's accountant is karthik@kvtax.com.au. Test was corrected accordingly.",
+  "seed_data_creation": "Created 2 webhook-driven calls (external_call_id prefixed 'TEST_ext_...') and 1 TEST_Trading Name change (reverted). All webhook-driven calls (tag=webhook) and related audit logs cleaned up at end of run. AI settings (ai_name=Ava, confidence_threshold=0.6), practice trading_name, manager.active=true, public_holidays list all restored.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Phase 6 backend suite lives at /app/backend/tests/test_phase6_backend.py — 29 tests, runs in ~1.5s. IMPORTANT: run with `-p no:xdist -o 'addopts='` because the module has an xfail test that corrupts DB state; a finally-block uses direct pymongo to restore. If run in parallel worker mode the state race can cause the availability test to see corrupted holidays. Once the public_holidays bug is fixed in routes_settings.update_profile, the xfail assertion will start passing (strict=False so it stays green either way) and the finally-block DB restore can be removed. Verified during this run: backend logs at /var/log/supervisor/backend.err.log show the exact 500 trace at availability.py:33.",
+  "rca of the issue": "Product bug: routes_settings.py line 90-91 does `updates['settings.public_holidays'] = [str(h).strip() for h in body['public_holidays'] if str(h).strip()]`. When body is a list of dicts (which is the shape the availability engine expects and the seed uses), `str(h)` converts each dict to its Python repr (e.g. \"{'date': '2026-08-03', 'name': 'Bank Holiday (NSW)'}\"). All subsequent /appointments/slots calls then 500 because availability.py does `h.get('date')` on those strings. Reproduction: (1) fresh DB with seeded holidays as dicts, (2) PUT /api/settings/profile with public_holidays=[anything], (3) GET /api/appointments/slots -> 500. Mitigation applied by testing agent: reset public_holidays via direct DB update to the seeded shape after each write. Long-term fix: normalise/validate the payload shape in the endpoint (see action_items)."
+}

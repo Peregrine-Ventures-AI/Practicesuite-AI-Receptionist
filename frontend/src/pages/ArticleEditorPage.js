@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft, FloppyDisk, PaperPlaneTilt, CheckCircle, XCircle, Archive,
   ClockCounterClockwise, Paperclip, DownloadSimple, Trash, Robot,
@@ -37,7 +37,8 @@ export default function ArticleEditorPage() {
   const [article, setArticle] = useState(null);
   const [categories, setCategories] = useState([]);
   const [versions, setVersions] = useState([]);
-  const [form, setForm] = useState({ title: "", category_id: "none", body: "", tags: "", effective_date: "", internal_notes: "", ai_readable: true });
+  const [searchParams] = useSearchParams();
+  const [form, setForm] = useState({ title: searchParams.get("title") || "", category_id: "none", body: "", tags: "", effective_date: "", internal_notes: "", ai_readable: true });
   const [saving, setSaving] = useState(false);
   const [viewVersion, setViewVersion] = useState(null);
   const [deleteOpen, setDeleteOpen] = useState(false);

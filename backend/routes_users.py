@@ -6,7 +6,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException, Depends
 
 from database import db
-from models import UserPublic, UserCreate
+from models import UserPublic, UserCreate, UserUpdate
 from auth import (get_current_user, require_roles, hash_password,
                   ROLE_SUPER_ADMIN, ADMIN_ROLES)
 from audit import log_audit
@@ -49,3 +49,27 @@ async def create_user(req: UserCreate, user: dict = Depends(require_roles(*ADMIN
     await log_audit(user, "user_created", "user", entity_id=doc["id"], metadata={"email": email, "role": req.role})
     doc.pop("password_hash")
     return UserPublic(**doc)
+
+
+@router.put("/{user_id}", response_model=UserPublic)
+async def update_user(user_id: str, req: UserUpdate, user: dict = Depends(require_roles(*ADMIN_ROLES))):
+    target = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user["role"] != ROLE_SUPER_ADMIN:
+        if target.get("practice_id") != user.get("practice_id") or target["role"] == ROLE_SUPER_ADMIN:
+            raise HTTPException(status_code=403, detail="You can only manage users in your own practice")
+        if req.role == ROLE_SUPER_ADMIN:
+            raise HTTPException(status_code=403, detail="Cannot grant super admin")
+    if user_id == user["id"] and req.active is False:
+        raise HTTPException(status_code=409, detail="You cannot deactivate your own account")
+    updates = req.model_dump(exclude_unset=True, exclude={"password"})
+    if req.password:
+        updates["password_hash"] = hash_password(req.password)
+    if updates:
+        await db.users.update_one({"id": user_id}, {"$set": updates})
+        await log_audit(user, "user_updated", "user", entity_id=user_id,
+                        metadata={"fields": [k for k in updates if k != "password_hash"] +
+                                  (["password"] if req.password else [])})
+    updated = await db.users.find_one({"id": user_id}, {"_id": 0, "password_hash": 0})
+    return UserPublic(**updated)

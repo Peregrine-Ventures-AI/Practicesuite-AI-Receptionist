@@ -13,6 +13,7 @@ from contact_matching import prepare_contact_derived_fields, find_contact_match
 from task_engine import DEFAULT_TASK_ROUTING
 from seed_kb import seed_kb
 from seed_phase5 import seed_phase5
+from seed_phase6 import seed_phase6
 
 logger = logging.getLogger(__name__)
 
@@ -334,6 +335,9 @@ async def seed_all(db):
 
     # 11. Phase 5: outbound campaigns, WhatsApp conversations/templates/settings
     await seed_phase5(db, practice_id, user_ids, email_to_id)
+
+    # 12. Phase 6: default AI/compliance/hours settings + kb_gap backfill
+    await seed_phase6(db, practice_id)
 
     logger.info("Seed complete: practice=%s users=%d contacts=%d",
                 practice_id, len(user_ids), len(email_to_id))

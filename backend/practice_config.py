@@ -27,9 +27,13 @@ class PracticeConfig(BaseModel):
         services = ", ".join(self.services)
         extras = ""
         if self.ai_name:
-            extras += f"\n- The AI receptionist's name is {self.ai_name}."
+            extras += (f"\n- The AI receptionist's name is {self.ai_name}. It ALWAYS introduces itself "
+                       f"as {self.ai_name} — if any call script or example below uses a different "
+                       f"receptionist name, substitute {self.ai_name} instead.")
         if self.greeting:
-            extras += f"\n- Standard greeting: \"{self.greeting}\""
+            extras += (f"\n- Standard greeting: \"{self.greeting}\"" +
+                       (f" (the receptionist weaves its name, {self.ai_name}, into this greeting, "
+                        f"e.g. \"..., this is {self.ai_name}. ...\")" if self.ai_name else ""))
         return (
             f"PRACTICE DETAILS:\n"
             f"- Practice name: {self.name}\n"

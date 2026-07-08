@@ -87,6 +87,11 @@ export default function CallDetailPage() {
   const [tagInput, setTagInput] = useState("");
   const [taskFormOpen, setTaskFormOpen] = useState(false);
   const [linkPick, setLinkPick] = useState("none");
+  const [aiThreshold, setAiThreshold] = useState(null);
+
+  useEffect(() => {
+    api.get("/settings/ai").then((r) => setAiThreshold(r.data.confidence_threshold)).catch(() => {});
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -169,6 +174,9 @@ export default function CallDetailPage() {
             <SentimentBadge value={call.sentiment} />
             <PriorityBadge value={call.priority} />
             <Chip tone="dim">confidence {(call.confidence_score * 100).toFixed(0)}%</Chip>
+            {aiThreshold !== null && call.confidence_score < aiThreshold && (
+              <Chip tone="amber" testId="call-low-confidence-flag">low confidence — review</Chip>
+            )}
             {call.reviewed && <Chip tone="emerald" testId="call-reviewed-badge">reviewed</Chip>}
             {call.tags?.map((t) => <Chip key={t} tone="zinc">#{t}</Chip>)}
             {call.appointment_id && (

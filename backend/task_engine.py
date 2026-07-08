@@ -43,7 +43,11 @@ async def _first_user_with_role(db, practice_id: str, role: str):
 
 
 async def resolve_assignee(db, practice_id: str, route: str, contact: dict = None):
-    """Resolve a routing key to a user id. Returns None if no user found."""
+    """Resolve a routing key (role name OR specific user id) to a user id."""
+    direct = await db.users.find_one(
+        {"id": route, "practice_id": practice_id, "active": {"$ne": False}}, {"_id": 0, "id": 1})
+    if direct:
+        return direct["id"]
     if route == "accountant":
         if contact and contact.get("assigned_accountant_id"):
             user = await db.users.find_one(

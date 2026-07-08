@@ -26,6 +26,12 @@ from routes_kb import router as kb_router  # noqa: E402
 from routes_scripts import router as scripts_router  # noqa: E402
 from routes_outbound import router as outbound_router  # noqa: E402
 from routes_whatsapp import router as whatsapp_router  # noqa: E402
+from routes_integrations import router as integrations_router  # noqa: E402
+from routes_webhooks import router as webhooks_router  # noqa: E402
+from routes_reports import router as reports_router  # noqa: E402
+from routes_audit import router as audit_router  # noqa: E402
+from routes_search import router as search_router  # noqa: E402
+from routes_settings import router as settings_router  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,6 +68,12 @@ api_router.include_router(kb_router)
 api_router.include_router(scripts_router)
 api_router.include_router(outbound_router)
 api_router.include_router(whatsapp_router)
+api_router.include_router(integrations_router)
+api_router.include_router(webhooks_router)
+api_router.include_router(reports_router)
+api_router.include_router(audit_router)
+api_router.include_router(search_router)
+api_router.include_router(settings_router)
 
 app.include_router(api_router)
 
@@ -97,6 +109,8 @@ async def startup():
     await db.wa_conversations.create_index([("practice_id", 1), ("last_message_at", -1)])
     await db.wa_templates.create_index("practice_id")
     await db.calls.create_index("campaign_id")
+    await db.integrations.create_index([("practice_id", 1), ("provider", 1)], unique=True)
+    await db.calls.create_index([("source_provider", 1), ("external_call_id", 1)])
     await seed_all(db)
 
 

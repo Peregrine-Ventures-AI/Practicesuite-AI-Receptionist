@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { Plus, Table as TableIcon, Kanban, Trash, MagnifyingGlass, ArrowSquareOut } from "@phosphor-icons/react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import api, { formatApiError } from "../lib/api";
 import { useAuth, MANAGER_ROLES } from "../context/AuthContext";
@@ -37,7 +37,8 @@ export default function TasksPage() {
   const [total, setTotal] = useState(0);
   const [users, setUsers] = useState([]);
   const [view, setView] = useState("table"); // table | kanban
-  const [filters, setFilters] = useState({ status: "all", priority: "all", assigned_to: "all", action_type: "all", escalation_type: "all", search: "", due_from: "", due_to: "" });
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState({ status: "all", priority: "all", assigned_to: "all", action_type: "all", escalation_type: "all", search: searchParams.get("search") || "", due_from: "", due_to: "" });
   const [formOpen, setFormOpen] = useState(false);
   const [editTask, setEditTask] = useState(null);
 

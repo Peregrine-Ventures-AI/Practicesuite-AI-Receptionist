@@ -18,7 +18,10 @@ import ScriptsRulesPage from "@/pages/ScriptsRulesPage";
 import OutboundPage from "@/pages/OutboundPage";
 import CampaignDetailPage from "@/pages/CampaignDetailPage";
 import WhatsAppPage from "@/pages/WhatsAppPage";
-import ComingSoon from "@/pages/ComingSoon";
+import ReportsPage from "@/pages/ReportsPage";
+import IntegrationsPage from "@/pages/IntegrationsPage";
+import SettingsPage from "@/pages/SettingsPage";
+import AuditLogsPage from "@/pages/AuditLogsPage";
 
 const Protected = () => {
   const { user } = useAuth();
@@ -56,10 +59,10 @@ function App() {
             <Route path="/outbound" element={<OutboundPage />} />
             <Route path="/outbound/:id" element={<CampaignDetailPage />} />
             <Route path="/whatsapp" element={<WhatsAppPage />} />
-            <Route path="/reports" element={<ComingSoon title="Reports" />} />
-            <Route path="/integrations" element={<ComingSoon title="Integrations" />} />
-            <Route path="/settings" element={<ComingSoon title="Settings" />} />
-            <Route path="/audit-logs" element={<ComingSoon title="Audit Logs" note="Events are already being recorded. The viewer arrives in a later phase." />} />
+            <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/integrations" element={<IntegrationsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/audit-logs" element={<AuditLogsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
