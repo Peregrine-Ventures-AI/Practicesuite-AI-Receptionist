@@ -99,6 +99,14 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 
 ## ALL 7 PHASES COMPLETE (0-6)
 
+### Handover cleanup pass (final, 2026-02)
+- Demo state reset after acceptance testing: ai_name "Ava", confidence_threshold 0.6, original greeting
+- ElevenLabs left intentionally as "configured (unverified)" demo: api_key sk-demo-placeholder-key-000 (masked sk-***000), agent "demo-agent", webhook secret whsec_test_secret_777 (documented in test_credentials.md, used by webhook demos + pytest suite)
+- Seed idempotency confirmed: staff_availability inserted only when missing — restarts never clobber edited hours (Karthik: Mon-Thu 09-18, Fri 09-13 in place)
+- Server-side `low_confidence_review: bool` added to GET /api/calls + /api/calls/{id} (computed vs settings.ai.confidence_threshold, never persisted — list_calls pops any stored copy); CallDetailPage now uses it instead of client-side threshold fetch
+- All QA artifacts purged: TEST calls/contacts/campaigns/tasks, webhook test calls, "Office Dog Facts" article + versions, CSV placeholder leads, Aria-era transcript chain (call+tasks+appointment+contact)
+- Final regression: 41 passed + 1 skipped + 1 xpassed across test_phase5_backend.py + test_phase6_backend.py
+
 ### Deferred / future enhancements (noted, not blocking)
 - Native <input type=date> on Calls/Tasks/Audit filters could become shadcn Calendar popovers for AU locale consistency (design polish)
 - Data retention automated deletion job (retention_days currently stored + surfaced only)

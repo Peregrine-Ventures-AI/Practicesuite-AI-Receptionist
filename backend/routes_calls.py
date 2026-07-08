@@ -153,6 +153,12 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
 OPEN_TASK_STATUSES = ["new", "assigned", "in_progress", "waiting_on_client", "waiting_on_staff"]
 
 
+async def _confidence_threshold(user: dict) -> float:
+    query = {"id": user["practice_id"]} if user.get("practice_id") else {}
+    p = await db.practices.find_one(query, {"_id": 0, "settings.ai.confidence_threshold": 1})
+    return (((p or {}).get("settings") or {}).get("ai") or {}).get("confidence_threshold", 0.6)
+
+
 @router.get("/calls", response_model=CallListResponse)
 async def list_calls(
     user: dict = Depends(get_current_user),
@@ -210,7 +216,9 @@ async def list_calls(
         task_counts[row["_id"]] = row["count"]
 
     items = []
+    threshold = await _confidence_threshold(user)
     for d in docs:
+        d.pop("low_confidence_review", None)  # computed field — never trust stored copies
         contact = contacts.get(d.get("contact_id"))
         assignee = users.get(d.get("assigned_to"))
         contact_name = None
@@ -222,6 +230,7 @@ async def list_calls(
             contact_name=contact_name,
             contact_type=contact.get("contact_type") if contact else None,
             assigned_to_name=assignee.get("name") if assignee else None,
+            low_confidence_review=(d.get("confidence_score") or 0) < threshold,
         ))
     return CallListResponse(items=items, total=total, page=page, pages=pages)
 
@@ -231,7 +240,9 @@ async def get_call(call_id: str, user: dict = Depends(get_current_user)):
     doc = await db.calls.find_one({"id": call_id, **_call_visibility(user)}, {"_id": 0})
     if not doc:
         raise HTTPException(status_code=404, detail="Call not found")
-    return CallRecord.model_validate(doc)
+    record = CallRecord.model_validate(doc)
+    record.low_confidence_review = (record.confidence_score or 0) < await _confidence_threshold(user)
+    return record
 
 
 @router.patch("/calls/{call_id}", response_model=CallRecord)

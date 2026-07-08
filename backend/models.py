@@ -145,6 +145,8 @@ class CallRecord(CallAnalysis):
     rules_applied: List[dict] = Field(default_factory=list)   # [{id, name, action}]
     external_call_id: Optional[str] = None  # correlation id from live voice-provider webhooks
     recording_url: Optional[str] = None
+    # computed server-side against practice settings.ai.confidence_threshold (not stored)
+    low_confidence_review: Optional[bool] = None
 
 
 # ---------------- Phase 1: Auth, Practices, Contacts, Audit ----------------
