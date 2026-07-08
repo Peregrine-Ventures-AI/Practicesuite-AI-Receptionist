@@ -47,10 +47,23 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 - New call fields: answered, source_provider, tags, internal_notes, reviewed
 - Tested: 19/19 backend + full frontend E2E pass (test_reports/iteration_3.json)
 
+### Phase 3 ✅ (Appointments & Calendar — completed 2026-02)
+- Availability engine (availability.py): 15-min slot grid; respects per-staff weekly hours, date blocks (whole/part-day), practice public holidays, type duration + before/after buffers, existing scheduled/confirmed appointments; practice tz Australia/Sydney, all storage UTC ISO
+- Appointment types CRUD (admin roles; delete deactivates when in use) — 7 seeded types w/ colors
+- Staff availability model + seeds (varied: Kavitha Wed half-day, Sarah 8:30-4:30, Karthik Fri morning only, Priya part-time Tue-Thu); editor UI deferred to Settings phase (read-only grid shipped); seeded Karthik block + 2 NSW public holidays
+- Appointments CRUD + lifecycle: book (409 conflict check), confirm, complete, no_show, cancel, reschedule → creates NEW appt linked via rescheduled_from (old → status rescheduled). RBAC: accountant/staff see own only
+- AI booking (ai_booking.py): real slots injected into LLM prompt (max 5 offered, slot_N ids); LLM returns booked_slot_id; unknown id → fallback to first offered slot + warning log; unknown callers auto-create lead contact; appointment linked both ways (call.appointment_id / appt.source_call_id). Verified: transcript time matches calendar exactly
+- Calendar providers abstraction (calendar_providers.py): InternalCalendarProvider (real, DB) + Google/Outlook MOCKED stubs; GET/POST /api/calendar/connections endpoints; "My calendar connections" cards in settings (MOCKED — "coming soon")
+- Frontend: AppointmentsPage (/appointments + /calendar) — Week view default (7-day grid 7am-7pm, colored chips, robot icon for AI-booked, holiday tint) + Month + List views, staff/type/status filters, prev/today/next nav, ?appointment=<id> deep link auto-opens detail
+- BookAppointmentDialog (shadcn Calendar date picker + live SlotPicker grid, repeated-cancellation warning 2+), AppointmentDetailDialog (lifecycle buttons, reschedule panel, source-call link, rescheduled-from info), AppointmentSettingsPage (types CRUD, availability grid, blocks, holidays, connection cards)
+- Contact detail: Appointments tab + red cancellation badge (2+); contact GET returns cancellation_count
+- Call detail: "appointment booked — view" chip; Simulate dialog: "Appointment booked in calendar" box + View-in-calendar link; Dashboard: Appointments + Cancellations cards (real metrics)
+- Tested: 18/18 backend + full frontend E2E pass, zero issues (test_reports/iteration_4.json)
+
 ## Backlog / Next Phases
-- P0 (Phase 2): "Simulate Incoming Call" UI, call log page, call detail view w/ transcript; feed PracticeConfig for the LLM prompt from db.practices.settings instead of static DEFAULT_PRACTICE
-- P1: Tasks module (suggested_actions → tasks), Appointments/Calendar
-- P1 hardening (from code review): Redis-backed rate limiter before multi-worker, IP-based lockout in addition to email, explicit practice_id param for super_admin contact creation, tighten CORS origins
+- P0 (done): Phase 2 calls core ✅; Phase 3 appointments & calendar ✅
+- P1: per-staff availability EDITOR UI (Settings phase), appointment reminders/confirmation emails, Knowledge Base, Scripts & Rules
+- P1 hardening (from code review): Redis-backed rate limiter before multi-worker, IP-based lockout in addition to email, explicit practice_id param for super_admin contact creation, tighten CORS origins; _enrich → aggregation pipeline at scale
 - P2: Knowledge Base, Scripts & Rules, Outbound, WhatsApp, Reports (Phase 6 — note: user parked the "weekly missed-revenue report" idea for Phase 6 discussion), Integrations, Settings UI, Audit Log viewer
 - P2: real voice-provider integration through CallSimulationPipeline
 
@@ -61,3 +74,4 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 - Auth: JWT Bearer only (no cookies). See /app/memory/auth_testing.md
 - Regression tests: `pytest backend/tests/test_phase1_backend.py -v` (Phase 0 suite test_ai_receptionist_backend.py now 401s — expected, endpoints need auth)
 - Legacy pre-Phase-1 records in `calls` may lack assigned_to/contact_id — seed backfills on startup
+ pre-Phase-1 records in `calls` may lack assigned_to/contact_id — seed backfills on startup
