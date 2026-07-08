@@ -1,0 +1,136 @@
+"""Call simulation / processing pipeline.
+
+Voice-provider-agnostic call processing layer. Phase 0 simulates the
+entire call via LLM; later phases will feed real transcripts from a
+voice provider into the same analysis path, so keep all LLM interaction
+behind this service class.
+"""
+import json
+import logging
+import re
+import uuid
+
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+from pydantic import ValidationError
+
+from models import CallAnalysis, SimulateCallRequest
+from practice_config import PracticeConfig
+
+logger = logging.getLogger(__name__)
+
+
+class PipelineError(Exception):
+    """Raised when the pipeline cannot produce valid structured output."""
+
+
+JSON_SCHEMA_SPEC = """{
+  "transcript": [{"speaker": "AI" | "Caller", "text": "string"}],   // 8 to 20 turns, aim for 10-14, first turn is always the AI greeting
+  "summary": "string",                    // 2-3 sentence summary of the call
+  "action_summary": ["string"],           // short bullet-style list of actions needed
+  "category": "new_client_enquiry" | "existing_client_enquiry" | "tax_return_appointment" | "bas_appointment" | "bookkeeping_enquiry" | "payroll_enquiry" | "smsf_enquiry" | "compliance_enquiry" | "ato_debt_enquiry" | "document_request" | "invoice_payment_enquiry" | "complaint" | "urgent_matter" | "supplier_call" | "spam" | "other",
+  "outcome": "resolved" | "appointment_booked" | "message_taken" | "escalated" | "callback_requested" | "no_action",
+  "sentiment": "positive" | "neutral" | "negative" | "frustrated",
+  "priority": "low" | "normal" | "high" | "urgent",
+  "confidence_score": 0.0-1.0,            // float, how confident the classification is
+  "duration_seconds": integer,            // plausible call duration for this transcript (e.g. 90-420)
+  "extracted_entities": {
+    "names": ["string"], "phones": ["string"], "emails": ["string"], "dates": ["string"],
+    "documents_requested": ["string"], "appointment_intent": boolean, "invoice_related": boolean
+  },
+  "suggested_actions": [{
+    "action_type": "callback" | "send_email" | "review_tax_question" | "follow_up_invoice" | "request_documents" | "book_appointment" | "escalate_to_accountant" | "update_client_record" | "review_urgent",
+    "title": "string", "priority": "low" | "normal" | "high" | "urgent", "notes": "string"
+  }]
+}"""
+
+
+class CallSimulationPipeline:
+    """LLM-powered call simulation producing strict structured output."""
+
+    def __init__(self, api_key: str, provider: str, model: str, practice: PracticeConfig):
+        self.api_key = api_key
+        self.provider = provider
+        self.model = model
+        self.practice = practice
+
+    def _system_message(self) -> str:
+        return f"""You simulate realistic phone calls to an Australian accounting practice and produce structured analysis of them.
+
+{self.practice.to_prompt_block()}
+
+THE AI RECEPTIONIST PERSONA (the "AI" speaker in the transcript):
+- Warm, professional, efficient. Answers as "KV Tax & Accounting".
+- Greets, identifies the caller (name, and phone number if not known), understands their need, and resolves or escalates appropriately.
+- Can: book/reschedule appointments with staff, take messages, answer general questions about services/hours/process, log document requests, note invoice queries.
+
+HARD GUARDRAILS (never violate):
+1. The AI receptionist NEVER gives personalised tax, financial or legal advice. Not even general-sounding advice applied to the caller's situation.
+2. The AI NEVER guesses or makes up an answer. If it does not know, it says so.
+3. If the caller asks a complex or personalised tax question, the AI politely explains it cannot advise on that, takes a detailed message, and promises a callback from the accountant (Karthik). In that case the "outcome" field MUST be exactly "escalated" or "message_taken" — never "resolved" or "callback_requested".
+4. For angry or frustrated callers, the AI stays calm, acknowledges the concern, and escalates or takes a message rather than arguing.
+
+OUTPUT RULES:
+- Respond with a SINGLE raw JSON object only. No markdown, no code fences, no commentary before or after.
+- The JSON must match the schema exactly (correct enum values, correct types).
+- The transcript must be a natural, realistic multi-turn phone conversation of 8 to 20 turns, alternating naturally, starting with the AI's greeting."""
+
+    def _build_user_prompt(self, req: SimulateCallRequest) -> str:
+        caller_bits = []
+        if req.caller_name:
+            caller_bits.append(f"Caller name: {req.caller_name}")
+        if req.caller_phone:
+            caller_bits.append(f"Caller phone: {req.caller_phone}")
+        caller_info = "\n".join(caller_bits) if caller_bits else "Caller identity: not provided (the AI should ask for it)."
+        return f"""Simulate this {req.direction} phone call scenario and analyse it:
+
+SCENARIO: {req.scenario}
+{caller_info}
+
+Return ONLY a raw JSON object matching this schema:
+{JSON_SCHEMA_SPEC}"""
+
+    async def _call_llm(self, user_prompt: str) -> str:
+        chat = LlmChat(
+            api_key=self.api_key,
+            session_id=f"call-sim-{uuid.uuid4()}",
+            system_message=self._system_message(),
+        ).with_model(self.provider, self.model)
+        response = await chat.send_message(UserMessage(text=user_prompt))
+        return response if isinstance(response, str) else str(response)
+
+    @staticmethod
+    def _extract_json(raw: str) -> dict:
+        text = raw.strip()
+        # Strip markdown code fences if present
+        fence = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, re.DOTALL)
+        if fence:
+            text = fence.group(1).strip()
+        # Fall back to the outermost JSON object
+        if not text.startswith("{"):
+            start, end = text.find("{"), text.rfind("}")
+            if start == -1 or end == -1:
+                raise ValueError("No JSON object found in LLM response")
+            text = text[start:end + 1]
+        return json.loads(text)
+
+    async def simulate(self, req: SimulateCallRequest) -> CallAnalysis:
+        """Run the simulation. Retries once on malformed LLM output."""
+        prompt = self._build_user_prompt(req)
+        last_error = None
+        for attempt in range(2):
+            if attempt == 0:
+                current_prompt = prompt
+            else:
+                current_prompt = (
+                    f"{prompt}\n\nIMPORTANT: Your previous response was invalid "
+                    f"({last_error}). Return ONLY a single raw JSON object exactly "
+                    f"matching the schema. No markdown fences, no extra text."
+                )
+            try:
+                raw = await self._call_llm(current_prompt)
+                data = self._extract_json(raw)
+                return CallAnalysis.model_validate(data)
+            except (json.JSONDecodeError, ValueError, ValidationError) as e:
+                last_error = str(e)[:500]
+                logger.warning("Attempt %d: malformed LLM output: %s", attempt + 1, last_error)
+        raise PipelineError(f"LLM returned malformed output after retry: {last_error}")
