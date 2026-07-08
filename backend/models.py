@@ -114,3 +114,136 @@ class CallRecord(CallAnalysis):
     caller_phone: Optional[str] = None
     direction: str = "inbound"
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    practice_id: Optional[str] = None
+    contact_id: Optional[str] = None
+    assigned_to: Optional[str] = None
+
+
+# ---------------- Phase 1: Auth, Practices, Contacts, Audit ----------------
+
+Role = Literal["super_admin", "practice_admin", "reception_manager", "accountant", "staff"]
+
+
+class UserPublic(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    email: str
+    name: str
+    role: Role
+    practice_id: Optional[str] = None
+    title: Optional[str] = None
+
+
+class UserCreate(BaseModel):
+    email: str
+    password: str = Field(min_length=8)
+    name: str
+    role: Role
+    title: Optional[str] = None
+    practice_id: Optional[str] = None  # super_admin may set; practice_admin's own is forced
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    token: str
+    user: UserPublic
+
+
+class Practice(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    trading_name: Optional[str] = None
+    abn: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    website: Optional[str] = None
+    address: Optional[str] = None
+    opening_hours: Optional[str] = None
+    timezone: str = "Australia/Sydney"
+    settings: dict = Field(default_factory=dict)
+
+
+class PracticeUpdate(BaseModel):
+    name: Optional[str] = None
+    trading_name: Optional[str] = None
+    abn: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    website: Optional[str] = None
+    address: Optional[str] = None
+    opening_hours: Optional[str] = None
+    timezone: Optional[str] = None
+    settings: Optional[dict] = None
+
+
+ContactType = Literal["client", "lead", "supplier", "unknown"]
+ClientStatus = Literal["active", "prospect", "inactive", "archived"]
+EntityType = Literal["individual", "company", "sole_trader", "trust", "partnership", "smsf"]
+ContactMethod = Literal["phone", "email", "sms", "whatsapp"]
+
+
+class ContactBase(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    business_name: Optional[str] = None
+    abn: Optional[str] = None
+    acn: Optional[str] = None
+    phone: Optional[str] = None
+    mobile: Optional[str] = None
+    email: Optional[str] = None
+    contact_type: ContactType = "lead"
+    client_status: ClientStatus = "prospect"
+    entity_type: EntityType = "individual"
+    spouse_partner_id: Optional[str] = None
+    assigned_accountant_id: Optional[str] = None
+    preferred_contact_method: ContactMethod = "phone"
+    notes: Optional[str] = None
+
+
+class ContactCreate(ContactBase):
+    pass
+
+
+class ContactUpdate(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    business_name: Optional[str] = None
+    abn: Optional[str] = None
+    acn: Optional[str] = None
+    phone: Optional[str] = None
+    mobile: Optional[str] = None
+    email: Optional[str] = None
+    contact_type: Optional[ContactType] = None
+    client_status: Optional[ClientStatus] = None
+    entity_type: Optional[EntityType] = None
+    spouse_partner_id: Optional[str] = None
+    assigned_accountant_id: Optional[str] = None
+    preferred_contact_method: Optional[ContactMethod] = None
+    notes: Optional[str] = None
+
+
+class Contact(ContactBase):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    practice_id: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class ContactListResponse(BaseModel):
+    items: List[Contact]
+    total: int
+    page: int
+    pages: int
+
+
+class ContactMatchResponse(BaseModel):
+    matched: bool
+    match_type: Literal["existing_client", "lead", "supplier", "unknown"]
+    matched_on: Optional[Literal["phone", "email", "name"]] = None
+    contact: Optional[Contact] = None

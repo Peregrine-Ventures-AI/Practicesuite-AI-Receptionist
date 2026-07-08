@@ -1,18 +1,22 @@
-from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
 from pathlib import Path
-from typing import List
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-from models import SimulateCallRequest, CallRecord  # noqa: E402
-from practice_config import DEFAULT_PRACTICE  # noqa: E402
-from call_pipeline import CallSimulationPipeline, PipelineError  # noqa: E402
+import os  # noqa: E402
+import logging  # noqa: E402
+
+from fastapi import FastAPI, APIRouter  # noqa: E402
+from starlette.middleware.cors import CORSMiddleware  # noqa: E402
+
+from database import db, client  # noqa: E402
+from seed import seed_all  # noqa: E402
+from routes_auth import router as auth_router  # noqa: E402
+from routes_users import router as users_router  # noqa: E402
+from routes_practices import router as practices_router  # noqa: E402
+from routes_contacts import router as contacts_router  # noqa: E402
+from routes_calls import router as calls_router  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
@@ -20,22 +24,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
-
-# LLM call simulation pipeline (voice-provider-agnostic service layer)
-pipeline = CallSimulationPipeline(
-    api_key=os.environ['EMERGENT_LLM_KEY'],
-    provider=os.environ['LLM_PROVIDER'],
-    model=os.environ['LLM_MODEL'],
-    practice=DEFAULT_PRACTICE,
-)
-
 app = FastAPI(
     title="Practice Suite AI Receptionist",
-    version="0.1.0",
+    version="0.2.0",
     openapi_url="/api/openapi.json",
     docs_url="/api/docs",
 )
@@ -45,41 +36,14 @@ api_router = APIRouter(prefix="/api")
 
 @api_router.get("/")
 async def root():
-    return {"message": "Practice Suite AI Receptionist API", "phase": 0}
+    return {"message": "Practice Suite AI Receptionist API", "phase": 1}
 
 
-@api_router.post("/simulate/call", response_model=CallRecord)
-async def simulate_call(req: SimulateCallRequest):
-    try:
-        analysis = await pipeline.simulate(req)
-    except PipelineError as e:
-        raise HTTPException(status_code=502, detail=str(e))
-
-    record = CallRecord(
-        **analysis.model_dump(),
-        scenario=req.scenario,
-        caller_name=req.caller_name,
-        caller_phone=req.caller_phone,
-        direction=req.direction,
-    )
-    doc = record.model_dump(mode="json")
-    await db.calls.insert_one(dict(doc))
-    return record
-
-
-@api_router.get("/calls", response_model=List[CallRecord])
-async def list_calls(limit: int = 50):
-    docs = await db.calls.find({}, {"_id": 0}).sort("created_at", -1).to_list(min(limit, 200))
-    return [CallRecord.model_validate(d) for d in docs]
-
-
-@api_router.get("/calls/{call_id}", response_model=CallRecord)
-async def get_call(call_id: str):
-    doc = await db.calls.find_one({"id": call_id}, {"_id": 0})
-    if not doc:
-        raise HTTPException(status_code=404, detail="Call not found")
-    return CallRecord.model_validate(doc)
-
+api_router.include_router(auth_router)
+api_router.include_router(users_router)
+api_router.include_router(practices_router)
+api_router.include_router(contacts_router)
+api_router.include_router(calls_router)
 
 app.include_router(api_router)
 
@@ -90,6 +54,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.on_event("startup")
+async def startup():
+    await db.users.create_index("email", unique=True)
+    await db.login_attempts.create_index("identifier")
+    await db.contacts.create_index([("practice_id", 1), ("email_lower", 1)])
+    await db.contacts.create_index([("practice_id", 1), ("phone_normalized", 1)])
+    await db.calls.create_index([("practice_id", 1), ("created_at", -1)])
+    await db.audit_logs.create_index([("practice_id", 1), ("timestamp", -1)])
+    await seed_all(db)
 
 
 @app.on_event("shutdown")
