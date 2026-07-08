@@ -88,9 +88,17 @@ async def update_profile(body: dict, user: dict = Depends(require_roles(*ADMIN_R
         updates["settings.opening_hours_detail"] = detail
         updates["opening_hours"] = _compile_hours(detail)
     if "public_holidays" in body:
-        updates["settings.public_holidays"] = [str(h).strip() for h in body["public_holidays"] if str(h).strip()]
+        # canonical shape: [{date: "YYYY-MM-DD", name: str}] — the availability engine
+        # iterates h.get("date"), so never store plain strings
+        holidays = []
+        for h in body["public_holidays"]:
+            if isinstance(h, dict) and str(h.get("date") or "").strip():
+                holidays.append({"date": str(h["date"]).strip(), "name": str(h.get("name") or "").strip()})
+            elif isinstance(h, str) and h.strip():
+                holidays.append({"date": h.strip(), "name": ""})
+        updates["settings.public_holidays"] = holidays
     if "after_hours_behaviour" in body:
-        if body["after_hours_behaviour"] not in ("take_message", "after_hours_script"):
+        if body["after_hours_behaviour"] not in ("take_message", "after_hours_script", "voicemail_with_callback"):
             raise HTTPException(status_code=422, detail="Invalid after-hours behaviour")
         updates["settings.after_hours_behaviour"] = body["after_hours_behaviour"]
     if updates:

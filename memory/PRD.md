@@ -85,9 +85,29 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 - Seeds (seed_phase5.py, idempotent): "July invoice reminders" completed campaign (5 targets, mixed outcomes incl. disputed_invoice task) + "August appointment reminders" draft, 5 WA templates (4 approved, 1 draft), 5 WA conversations (incl. opted-out Mark Nguyen + unknown number), whatsapp settings
 - Tested: 14/14 backend + full frontend E2E pass, zero product bugs (test_reports/iteration_6.json; regression suite backend/tests/test_phase5_backend.py)
 
+### Phase 6 ✅ FINAL (Integrations, Settings, Reports, Audit viewer, Polish — completed 2026-02)
+- Integrations page (routes_integrations.py, 21 providers in 5 categories): ALL MOCKED but API-ready. Credentials Fernet-encrypted at rest (INTEGRATION_ENCRYPTION_KEY in backend/.env), returned masked (sk-***abc); save -> status "configured_unverified" (never "connected"); Test call / Sync contacts -> explicit MOCKED responses; coming-soon cards greyed (FYI, Karbon, Ignition, NowInfinity, Xero Tax, SMS/Email, MS365, Gmail, payment gateway); config dialog shows live webhook endpoint URLs + payload doc + copy buttons
+- Voice webhooks (routes_webhooks.py, REAL provider-ready routes, no auth): POST /api/webhooks/voice/{elevenlabs|retell}/{call-started|call-ended|transcript|recording}; HMAC-SHA256 X-Webhook-Signature verified when webhook_secret configured (401 on mismatch/missing); payloads map into call records (transcript speaker normalization, enum validation, contact matching, external_call_id correlation, recording_url)
+- Settings (routes_settings.py + 7-tab SettingsPage): Profile (practice fields, per-day opening-hours editor compiling the AI-prompt string, public holidays [{date,name}], after-hours behaviour), AI Receptionist (ai_name + greeting feed live pipeline — ai_name woven into greeting via practice_config.py; voice provider/id, language, hold/transfer msgs, max duration, recording/transcript toggles, confidence + escalation threshold sliders), Call Routing (role OR specific-user per action type; resolve_assignee now accepts user ids), Staff Availability (weekly editor + date blocks -> live slot engine), Users (create/edit/deactivate; inactive users 401 via auth.get_current_user; cannot deactivate self), Notifications (per-user prefs, in_app always on, others labelled placeholder), Data & Compliance (retention_days stored-only, consent toggle+message, privacy notice)
+- Low-confidence flag: CallDetailPage shows amber "low confidence — review" chip when call confidence < settings.ai.confidence_threshold (computed at display time, retroactive)
+- Reports & Analytics (routes_reports.py + ReportsPage w/ recharts): 7/30/90d ranges; 8 stat tiles; calls by day (stacked in/out), outcomes donut, categories, appointments + leads lines, campaign results, payment reminder outcomes, staff workload, AI resolution + human intervention rates; KB gaps list (kb_gap field — pipeline prompt already emits it; seed_phase6 backfills 3 topics) with "Create KB article" shortcut prefilling the editor title (?title= param); client-side CSV export of all datasets
+- Audit Logs viewer (routes_audit.py, admin-only): filters user/action/entity/date-range, expandable metadata JSON, pagination, meta endpoint for dropdowns
+- Global topbar search (routes_search.py + GlobalSearch): debounced, grouped contacts/calls/tasks, role-scoped, deep links (tasks via /tasks?search=)
+- Polish: all 14 nav items live (ComingSoon removed), mobile collapsible sidebar (hamburger + overlay), TasksPage reads ?search=
+- Bugs fixed during testing: public_holidays stringification corrupted schema availability.py depends on (slots 500) — now normalized to [{date,name}]; legacy after_hours_behaviour value "voicemail_with_callback" added to valid options
+- Tested: 28 pass + 1 xpass backend suite (backend/tests/test_phase6_backend.py) + full frontend E2E incl. mobile (test_reports/iteration_7.json); webhook HMAC + settings→pipeline propagation self-tested with curl
+
+## ALL 7 PHASES COMPLETE (0-6)
+
+### Deferred / future enhancements (noted, not blocking)
+- Native <input type=date> on Calls/Tasks/Audit filters could become shadcn Calendar popovers for AU locale consistency (design polish)
+- Data retention automated deletion job (retention_days currently stored + surfaced only)
+- Webhook practice-scoping: _verify_and_parse picks the first integration doc per provider — fine single-practice, revisit for true multi-tenant webhooks
+- Two sources of truth for hours: practice opening_hours_detail (day names) vs staff_availability.weekly (weekday ints) — unify if it causes confusion
+- Real provider connections (ElevenLabs/Retell/Xero/WhatsApp) when live credentials become available — webhook + config layer is ready
+
 ## Backlog / Next Phases
-- P0 (done): Phase 2 calls core ✅; Phase 3 appointments & calendar ✅; Phase 4 KB & scripts/rules ✅; Phase 5 outbound + WhatsApp + escalations ✅
-- P0 next (Phase 6): Reports & Analytics, Settings UI (incl. task routing editor, per-staff availability editor), Audit Log viewer, finalize Dashboard — include kb_gap tracking on calls for unanswered questions (user-requested), revisit "weekly missed-revenue report" idea (user parked for Phase 6)
+- P0 (done): Phase 2 calls core ✅; Phase 3 appointments & calendar ✅; Phase 4 KB & scripts/rules ✅; Phase 5 outbound + WhatsApp + escalations ✅; Phase 6 integrations + settings + reports + audit viewer + polish ✅ — ALL PHASES COMPLETE
 - P1: per-staff availability EDITOR UI (Settings phase), notification placeholders incl. SMS/email appointment reminders (PARKED for Phase 6 settings — real Twilio/Resend out of approved scope), embeddings-based KB retrieval upgrade path
 - P1 hardening (from code review): Redis-backed rate limiter before multi-worker, IP-based lockout in addition to email, explicit practice_id param for super_admin contact creation, tighten CORS origins; _enrich → aggregation pipeline at scale
 - P2: Knowledge Base ✅, Scripts & Rules ✅, Outbound ✅, WhatsApp ✅ — remaining: Reports, Integrations, Settings UI, Audit Log viewer (Phase 6/7)

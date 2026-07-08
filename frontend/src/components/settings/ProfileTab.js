@@ -76,6 +76,7 @@ export const ProfileTab = () => {
               <SelectTrigger data-testid="profile-afterhours-select" className={selectCls}><SelectValue /></SelectTrigger>
               <SelectContent className="border-white/10 bg-[#1C1C1F] text-zinc-200">
                 <SelectItem value="take_message">Take a message</SelectItem>
+                <SelectItem value="voicemail_with_callback">Voicemail with callback</SelectItem>
                 <SelectItem value="after_hours_script">Use the after-hours script</SelectItem>
               </SelectContent>
             </Select>
@@ -118,8 +119,13 @@ export const ProfileTab = () => {
           {(form.public_holidays || []).map((h, i) => (
             <div key={i} className="flex items-center gap-2">
               <input type="date" className="h-8 rounded-md border border-zinc-800 bg-zinc-900 px-2 text-xs text-zinc-200 focus:border-zinc-400 focus:outline-none"
-                value={h} onChange={(e) => setForm((f) => {
-                  const list = [...f.public_holidays]; list[i] = e.target.value;
+                value={h.date || ""} onChange={(e) => setForm((f) => {
+                  const list = [...f.public_holidays]; list[i] = { ...list[i], date: e.target.value };
+                  return { ...f, public_holidays: list };
+                })} />
+              <input className="h-8 w-56 rounded-md border border-zinc-800 bg-zinc-900 px-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-400 focus:outline-none"
+                placeholder="Name (e.g. Australia Day)" value={h.name || ""} onChange={(e) => setForm((f) => {
+                  const list = [...f.public_holidays]; list[i] = { ...list[i], name: e.target.value };
                   return { ...f, public_holidays: list };
                 })} />
               <button data-testid={`holiday-remove-${i}`} onClick={() => setForm((f) => ({ ...f, public_holidays: f.public_holidays.filter((_, x) => x !== i) }))}
@@ -127,7 +133,7 @@ export const ProfileTab = () => {
             </div>
           ))}
         </div>
-        <button data-testid="holiday-add-button" onClick={() => setForm((f) => ({ ...f, public_holidays: [...(f.public_holidays || []), ""] }))}
+        <button data-testid="holiday-add-button" onClick={() => setForm((f) => ({ ...f, public_holidays: [...(f.public_holidays || []), { date: "", name: "" }] }))}
           className="mt-2 flex h-7 items-center gap-1 rounded-md border border-white/10 px-2.5 text-[11px] text-zinc-400 transition-colors duration-150 hover:bg-white/5">
           <Plus size={11} /> Add holiday
         </button>
