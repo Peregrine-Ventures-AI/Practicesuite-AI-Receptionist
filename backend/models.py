@@ -145,6 +145,7 @@ class CallRecord(CallAnalysis):
     rules_applied: List[dict] = Field(default_factory=list)   # [{id, name, action}]
     external_call_id: Optional[str] = None  # correlation id from live voice-provider webhooks
     recording_url: Optional[str] = None
+    model_used: Optional[str] = None  # "provider/model" that generated this call (LLM calls only)
     # computed server-side against practice settings.ai.confidence_threshold (not stored)
     low_confidence_review: Optional[bool] = None
 

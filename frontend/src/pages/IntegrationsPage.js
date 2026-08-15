@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  Waveform, CalendarBlank, Briefcase, ChatsCircle, Receipt, Copy, PlugsConnected,
+  Waveform, CalendarBlank, Briefcase, ChatsCircle, Receipt, Copy, PlugsConnected, Brain,
 } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import api, { formatApiError } from "../lib/api";
@@ -9,11 +10,12 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "../components/ui/dialog";
 
-const CATEGORY_ORDER = ["voice_ai", "calendar", "practice_management", "communication", "accounting"];
-const CATEGORY_ICONS = { voice_ai: Waveform, calendar: CalendarBlank, practice_management: Briefcase, communication: ChatsCircle, accounting: Receipt };
+const CATEGORY_ORDER = ["ai_models", "voice_ai", "calendar", "practice_management", "communication", "accounting"];
+const CATEGORY_ICONS = { ai_models: Brain, voice_ai: Waveform, calendar: CalendarBlank, practice_management: Briefcase, communication: ChatsCircle, accounting: Receipt };
 
 const STATUS_CHIP = {
   active: ["emerald", "active"],
+  connected: ["emerald", "connected via Emergent LLM key"],
   configured_unverified: ["amber", "configured (unverified)"],
   not_connected: ["zinc", "not connected"],
   coming_soon: ["dim", "coming soon"],
@@ -141,6 +143,7 @@ const ConfigDialog = ({ integration, onOpenChange, onSaved }) => {
 };
 
 export default function IntegrationsPage() {
+  const navigate = useNavigate();
   const [items, setItems] = useState(null);
   const [configuring, setConfiguring] = useState(null);
 
@@ -215,6 +218,15 @@ export default function IntegrationsPage() {
                     </div>
                   )}
                   {i.kind === "internal" && <p className="mt-3 font-mono-data text-[10px] uppercase tracking-[0.12em] text-emerald-400">always active</p>}
+                  {i.kind === "live" && (
+                    <div className="mt-3 flex items-center gap-3">
+                      <p className="font-mono-data text-[10px] uppercase tracking-[0.12em] text-emerald-400">live — not mocked</p>
+                      <button data-testid={`integration-settings-link-${i.provider}`} onClick={() => navigate("/settings")}
+                        className="h-7 rounded-md border border-white/10 px-2.5 text-[11px] text-zinc-300 transition-colors duration-150 hover:bg-white/5">
+                        Choose model in Settings
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

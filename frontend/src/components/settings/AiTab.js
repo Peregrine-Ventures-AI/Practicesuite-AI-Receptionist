@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import api, { formatApiError } from "../../lib/api";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { Slider } from "../ui/slider";
 import { inputCls, labelCls, selectCls, cardCls, saveBtnCls } from "./ProfileTab";
@@ -68,6 +68,31 @@ export const AiTab = () => {
                 {LANGUAGES.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
               </SelectContent>
             </Select>
+          </div>
+          <div className="col-span-2">
+            <label className={labelCls}>AI model (drives all LLM surfaces)</label>
+            <Select value={`${form.llm_provider}::${form.llm_model}`}
+              onValueChange={(v) => { const [p, m] = v.split("::"); setForm((f) => ({ ...f, llm_provider: p, llm_model: m })); }}>
+              <SelectTrigger data-testid="ai-model-select" className={selectCls}><SelectValue /></SelectTrigger>
+              <SelectContent className="max-h-72 border-white/10 bg-[#1C1C1F] text-zinc-200">
+                <SelectGroup>
+                  <SelectLabel className="font-mono-data text-[10px] uppercase tracking-[0.15em] text-zinc-500">OpenAI</SelectLabel>
+                  {(form.available_models?.openai || []).map((m) => (
+                    <SelectItem key={m} value={`openai::${m}`}>{m}{m === "gpt-5.2" ? " (default)" : ""}</SelectItem>
+                  ))}
+                </SelectGroup>
+                <SelectGroup>
+                  <SelectLabel className="font-mono-data text-[10px] uppercase tracking-[0.15em] text-zinc-500">Anthropic Claude</SelectLabel>
+                  {(form.available_models?.anthropic || []).map((m) => (
+                    <SelectItem key={m} value={`anthropic::${m}`}>{m}</SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <p className="mt-1.5 text-[11px] text-zinc-600" data-testid="ai-model-active-note">
+              Active: <span className="font-mono-data text-emerald-400">{form.llm_provider}/{form.llm_model}</span>{" "}
+              — connected via the Emergent LLM key. Used by call simulation, outbound campaign calls and WhatsApp reply suggestions.
+            </p>
           </div>
         </div>
       </div>

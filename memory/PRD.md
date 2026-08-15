@@ -129,3 +129,11 @@ Production-grade AI Receptionist module for accounting practices (web SaaS, FARM
 - Regression tests: `pytest backend/tests/test_phase1_backend.py -v` (Phase 0 suite test_ai_receptionist_backend.py now 401s — expected, endpoints need auth)
 - Legacy pre-Phase-1 records in `calls` may lack assigned_to/contact_id — seed backfills on startup
  pre-Phase-1 records in `calls` may lack assigned_to/contact_id — seed backfills on startup
+
+### Feature: Claude AI models (post-handover, 2026-02)
+- llm_config.py: SUPPORTED_LLM_MODELS registry (openai: gpt-5.2 default + gpt-5.4; anthropic: claude-sonnet-4-6/sonnet-5/sonnet-4-5-20250929/haiku-4-5-20251001), current_llm(db, practice_id) resolver (settings.ai.llm_provider/llm_model, env fallback)
+- Pipeline: CallSimulationPipeline.simulate(llm=(provider,model)) override; wired into simulate endpoint, campaign_engine.run_batch, whatsapp_ai (suggest_reply resolves internally, generate_inbound takes llm param)
+- CallRecord.model_used ("provider/model"; null for template/webhook/legacy calls) shown on call detail
+- Settings AI tab: grouped model dropdown + active-model note; PUT validates pair (422), audit-logged
+- Integrations: "AI Models" live category (kind "live" -> status "connected"), OpenAI + Anthropic cards
+- Verified: Claude sonnet-4-6 E2E (KB-grounded call 6c686bc9, guardrail call ea886bd7), gpt-5.2 regression (df5c2804), invalid model 422, audit entries

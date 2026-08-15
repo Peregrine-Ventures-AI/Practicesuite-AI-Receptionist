@@ -10,14 +10,16 @@ import uuid
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 from knowledge_retriever import KnowledgeRetriever
+from llm_config import current_llm, default_llm
 
 
-def _chat(system_message: str) -> LlmChat:
+def _chat(system_message: str, llm: tuple = None) -> LlmChat:
+    provider, model = llm or default_llm()
     return LlmChat(
         api_key=os.environ["EMERGENT_LLM_KEY"],
         session_id=f"wa-{uuid.uuid4()}",
         system_message=system_message,
-    ).with_model(os.environ["LLM_PROVIDER"], os.environ["LLM_MODEL"])
+    ).with_model(provider, model)
 
 
 async def suggest_reply(db, practice_doc: dict, convo: dict, contact: dict = None) -> str:
@@ -38,17 +40,17 @@ RULES (strict):
 
 {kb_block}"""
     history = "\n".join(f"{m['sender']}: {m['text']}" for m in (convo.get("messages") or [])[-8:])
-    chat = _chat(system)
+    chat = _chat(system, llm=await current_llm(db, practice_doc["id"]))
     resp = await chat.send_message(UserMessage(
         text=f"Conversation so far:\n{history}\n\nDraft the next reply to the client."))
     return str(resp).strip().strip('"')
 
 
-async def generate_inbound(topic: str, contact_name: str = None) -> str:
+async def generate_inbound(topic: str, contact_name: str = None, llm: tuple = None) -> str:
     name = (contact_name or "").split()[0] if contact_name else ""
     try:
         chat = _chat("You write one realistic, casual WhatsApp message from a client to their "
-                     "accounting firm. 1-2 short sentences. Return only the message text.")
+                     "accounting firm. 1-2 short sentences. Return only the message text.", llm=llm)
         resp = await chat.send_message(UserMessage(
             text=f"The client{f' ({name})' if name else ''} messages the firm about: {topic}"))
         text = str(resp).strip().strip('"')

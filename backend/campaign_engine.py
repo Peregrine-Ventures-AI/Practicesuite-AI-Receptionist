@@ -12,6 +12,7 @@ from datetime import datetime, timezone, timedelta
 
 from models import CallAnalysis, CallRecord, SimulateCallRequest, Task
 from call_pipeline import PipelineError
+from llm_config import current_llm
 from task_engine import resolve_assignee, create_notification, DUE_OFFSET_DAYS
 
 logger = logging.getLogger(__name__)
@@ -213,6 +214,7 @@ async def run_batch(db, campaign: dict, practice_cfg, pipeline, batch_size: int 
     targets = campaign["targets"]
     batch = [i for i, t in enumerate(targets) if t["status"] in ("pending", "retry_pending")][:batch_size]
     llm_budget = LLM_BUDGET_PER_BATCH
+    llm = await current_llm(db, campaign["practice_id"])
     results = []
     if batch:  # mark running immediately so polling UIs reflect the live batch
         await db.campaigns.update_one({"id": campaign["id"]}, {"$set": {"status": "running"}})
@@ -235,7 +237,7 @@ async def run_batch(db, campaign: dict, practice_cfg, pipeline, batch_size: int 
                 req = SimulateCallRequest(scenario=_outbound_scenario(campaign, name),
                                           caller_name=name, caller_phone=phone, direction="outbound")
                 try:
-                    analysis = await pipeline.simulate(req, practice_cfg, extra_context=OUTBOUND_CONTEXT)
+                    analysis = await pipeline.simulate(req, practice_cfg, extra_context=OUTBOUND_CONTEXT, llm=llm)
                     mode = "llm"
                     llm_budget -= 1
                 except PipelineError as e:
@@ -253,7 +255,8 @@ async def run_batch(db, campaign: dict, practice_cfg, pipeline, batch_size: int 
             practice_id=campaign["practice_id"], contact_id=contact.get("id"),
             assigned_to=campaign.get("follow_up_assignee"),
             answered=outcome not in ("no_answer", "voicemail_left"),
-            campaign_id=campaign["id"], generation_mode=mode)
+            campaign_id=campaign["id"], generation_mode=mode,
+            model_used=f"{llm[0]}/{llm[1]}" if mode == "llm" else None)
         await db.calls.insert_one(dict(record.model_dump(mode="json")))
 
         task = None

@@ -11,6 +11,7 @@ from database import db
 from auth import get_current_user, require_roles, ADMIN_ROLES, ALL_ROLES
 from audit import log_audit
 from task_engine import DEFAULT_TASK_ROUTING
+from llm_config import SUPPORTED_LLM_MODELS, is_supported, default_llm
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
@@ -114,8 +115,11 @@ async def update_profile(body: dict, user: dict = Depends(require_roles(*ADMIN_R
 async def get_ai_settings(user: dict = Depends(get_current_user)):
     p = await _practice(user)
     s = p.get("settings") or {}
+    env_provider, env_model = default_llm()
     return {"ai_name": s.get("ai_name") or "Ava", "greeting": s.get("greeting") or "",
-            **{**DEFAULT_AI, **(s.get("ai") or {})}}
+            "llm_provider": env_provider, "llm_model": env_model,
+            **{**DEFAULT_AI, **(s.get("ai") or {})},
+            "available_models": SUPPORTED_LLM_MODELS}
 
 
 @router.put("/ai")
@@ -126,6 +130,15 @@ async def update_ai_settings(body: dict, user: dict = Depends(require_roles(*ADM
         updates["settings.ai_name"] = str(body["ai_name"]).strip() or "Ava"
     if "greeting" in body:
         updates["settings.greeting"] = str(body["greeting"]).strip()
+    if "llm_model" in body or "llm_provider" in body:
+        provider = str(body.get("llm_provider") or "").strip()
+        model = str(body.get("llm_model") or "").strip()
+        if not is_supported(provider, model):
+            raise HTTPException(status_code=422,
+                                detail=f"Unsupported AI model: {provider}/{model}. "
+                                       f"Supported: {SUPPORTED_LLM_MODELS}")
+        updates["settings.ai.llm_provider"] = provider
+        updates["settings.ai.llm_model"] = model
     ai = {}
     for key, default in DEFAULT_AI.items():
         if key not in body:

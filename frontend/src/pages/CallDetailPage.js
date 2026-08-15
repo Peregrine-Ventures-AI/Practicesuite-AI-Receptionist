@@ -161,7 +161,7 @@ export default function CallDetailPage() {
             {call.caller_name || "Unknown caller"}
           </h1>
           <p className="mt-1 font-mono-data text-xs text-zinc-500">
-            {call.caller_phone || "no phone"} · {fmtDateTime(call.created_at)} · {call.direction} · provider: {call.source_provider}
+            {call.caller_phone || "no phone"} · {fmtDateTime(call.created_at)} · {call.direction} · provider: {call.source_provider}{call.model_used && <span data-testid="call-model-used"> · model: {call.model_used}</span>}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <CategoryBadge value={call.category} />

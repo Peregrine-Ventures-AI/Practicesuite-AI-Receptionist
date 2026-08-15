@@ -16,6 +16,7 @@ from audit import log_audit
 from contact_matching import normalize_phone
 from task_engine import resolve_assignee, create_notification
 from whatsapp_ai import suggest_reply, generate_inbound
+from llm_config import current_llm
 
 router = APIRouter(prefix="/whatsapp", tags=["whatsapp"])
 
@@ -213,7 +214,7 @@ async def simulate_inbound(body: SimulateIn, user: dict = Depends(require_roles(
         {"practice_id": pid, **({"contact_id": contact["id"]} if contact else {"phone": phone})}, {"_id": 0})
     now = datetime.now(timezone.utc).isoformat()
     name = (f"{contact.get('first_name', '')} {contact.get('last_name', '')}".strip() if contact else None)
-    text = await generate_inbound(body.topic, name)
+    text = await generate_inbound(body.topic, name, llm=await current_llm(db, pid))
     msg = WAMessage(direction="inbound", sender="client", text=text, timestamp=now, status="simulated")
 
     if convo:

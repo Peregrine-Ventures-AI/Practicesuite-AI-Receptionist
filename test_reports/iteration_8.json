@@ -1,0 +1,25 @@
+{
+  "summary": "Verified the new AI model selection feature (OpenAI + Anthropic Claude via Emergent LLM key). 9/9 backend pytest tests pass (settings CRUD, invalid pair 422, audit log, live Claude call E2E with KB grounding, guardrail no-advice, switch-back to OpenAI, integrations ai_models category, old-calls null model_used graceful). Frontend UI verified: AI Receptionist tab grouped dropdown (OPENAI + ANTHROPIC CLAUDE groups, all 6 models), Save+reload persists selection, active-model note updates to 'anthropic/claude-sonnet-4-6' and back to 'openai/gpt-5.2', /integrations shows new AI Models category with OpenAI GPT + Anthropic Claude live cards and 'Emergent LLM key' chip, anthropic settings-link navigates to /settings, Claude call detail header renders ' · model: anthropic/claude-sonnet-4-6'. Regression spot-check: Dashboard, Calls, Outbound, WhatsApp all load. Setting restored to openai/gpt-5.2 at end.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_ai_model_switch.py",
+    "/app/test_reports/pytest/ai_model_switch.xml"
+  ],
+  "action_items": [
+    "Optional: no DELETE /api/calls/{id} endpoint exists, so QA-prefixed test calls created by this run (caller_name 'QA Claude Run', 'QA Guardrail Claude', 'QA OpenAI Run') still appear in the Dashboard 'Call activity' list. Main agent may want to prune these directly in Mongo if demo cleanliness matters, or add a soft-delete endpoint. Related tasks may also linger."
+  ],
+  "critical_code_review_comments": [
+    "routes_settings.py GET /settings/ai correctly overrides env llm_provider/llm_model via the spread of settings.ai — no bug, but the order is subtle; a comment would help future maintainers.",
+    "llm_config.current_llm falls back to env defaults (LLM_PROVIDER/LLM_MODEL) if practice setting is missing or unsupported — good defensive behaviour.",
+    "Integrations REGISTRY hard-codes ai_models cards as kind='live' status='connected' regardless of whether EMERGENT_LLM_KEY is actually present. Consider gating the status on env presence."
+  ],
+  "updated_files": ["/app/backend/tests/test_ai_model_switch.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "superadmin@practicesuite.com / Demo1234!",
+  "seed_data_creation": "3 live LLM-generated calls created during testing (caller_name prefixed 'QA '): Claude KB-grounded BAS pricing, Claude guardrail negative-gearing, OpenAI gpt-5.2 switch-back. Could not auto-delete (no DELETE /api/calls endpoint).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend test file /app/backend/tests/test_ai_model_switch.py is safe to re-run; it restores openai/gpt-5.2 at teardown. LLM sims take 30-90s each; keep timeout >= 150s. Setting is currently openai/gpt-5.2 (verified via GET /api/settings/ai). Claude verified call id 6c686bc9-b6dc-4ad7-8b8d-ce2d1939f713 still shows model_used in UI.",
+  "rca of the issue": "N/A — no bugs found."
+}

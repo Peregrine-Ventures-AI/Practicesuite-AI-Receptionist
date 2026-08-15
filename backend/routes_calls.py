@@ -18,6 +18,7 @@ from models import (SimulateCallRequest, CallRecord, CallUpdate, CallInboxItem,
                     CallListResponse, SimulateCallResponse)
 from practice_config import DEFAULT_PRACTICE, PracticeConfig, StaffMember
 from call_pipeline import CallSimulationPipeline, PipelineError
+from llm_config import current_llm
 from auth import get_current_user, require_roles, MANAGER_ROLES, ROLE_SUPER_ADMIN, ROLE_PRACTICE_ADMIN, ROLE_RECEPTION_MANAGER
 from audit import log_audit
 from contact_matching import find_contact_match
@@ -108,7 +109,8 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
     extra_context = "\n\n".join(b for b in (slot_block, kb_block, scripts_block, rules_block) if b)
 
     try:
-        analysis = await pipeline.simulate(req, practice_cfg, extra_context=extra_context or None)
+        llm = await current_llm(db, practice_id)
+        analysis = await pipeline.simulate(req, practice_cfg, extra_context=extra_context or None, llm=llm)
     except PipelineError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
@@ -126,6 +128,7 @@ async def simulate_call(req: SimulateCallRequest, user: dict = Depends(require_r
         practice_id=practice_id,
         contact_id=contact["id"] if contact else None,
         assigned_to=assigned_to,
+        model_used=f"{llm[0]}/{llm[1]}",
     )
     # Record which approved KB articles were retrieved / actually used by the AI
     used = set(analysis.kb_sources_used or [])

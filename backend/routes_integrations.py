@@ -42,6 +42,13 @@ PM_FIELDS = [
 ]
 
 REGISTRY = [
+    # ---- AI models (genuinely LIVE via the Emergent LLM key — not mocked) ----
+    {"provider": "openai_llm", "name": "OpenAI GPT", "category": "ai_models", "kind": "live",
+     "description": "Live text generation via the Emergent LLM key (gpt-5.2 default, gpt-5.4). Powers call simulation, outbound campaigns and WhatsApp reply drafts. Pick the active model in Settings → AI Receptionist.",
+     "fields": [], "actions": []},
+    {"provider": "anthropic_llm", "name": "Anthropic Claude", "category": "ai_models", "kind": "live",
+     "description": "Live text generation via the Emergent LLM key (Claude Sonnet 4.6 / Sonnet 5 / Sonnet 4.5 / Haiku 4.5). Powers the same AI surfaces as OpenAI. Pick the active model in Settings → AI Receptionist.",
+     "fields": [], "actions": []},
     # ---- Voice AI ----
     {"provider": "elevenlabs", "name": "ElevenLabs", "category": "voice_ai", "kind": "configurable",
      "description": "Conversational voice agent. Configure credentials and paste our webhook endpoints into your ElevenLabs agent settings.",
@@ -96,7 +103,8 @@ REGISTRY = [
 REGISTRY_BY_ID = {r["provider"]: r for r in REGISTRY}
 
 CATEGORY_LABELS = {
-    "voice_ai": "Voice AI", "calendar": "Calendar", "practice_management": "Practice Management",
+    "ai_models": "AI Models", "voice_ai": "Voice AI", "calendar": "Calendar",
+    "practice_management": "Practice Management",
     "communication": "Communication", "accounting": "Accounting & Billing",
 }
 
@@ -119,6 +127,7 @@ def _spec_or_404(provider: str) -> dict:
 
 def _public_view(spec: dict, doc: dict = None) -> dict:
     status = "active" if spec["kind"] == "internal" else \
+             "connected" if spec["kind"] == "live" else \
              "coming_soon" if spec["kind"] == "coming_soon" else \
              (doc or {}).get("status") or "not_connected"
     out = {

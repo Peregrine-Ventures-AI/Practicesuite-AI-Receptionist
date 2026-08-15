@@ -101,12 +101,14 @@ SCENARIO: {req.scenario}
 Return ONLY a raw JSON object matching this schema:
 {JSON_SCHEMA_SPEC}"""
 
-    async def _call_llm(self, user_prompt: str, practice: PracticeConfig = None) -> str:
+    async def _call_llm(self, user_prompt: str, practice: PracticeConfig = None,
+                        llm: tuple = None) -> str:
+        provider, model = llm or (self.provider, self.model)
         chat = LlmChat(
             api_key=self.api_key,
             session_id=f"call-sim-{uuid.uuid4()}",
             system_message=self._system_message(practice),
-        ).with_model(self.provider, self.model)
+        ).with_model(provider, model)
         response = await chat.send_message(UserMessage(text=user_prompt))
         return response if isinstance(response, str) else str(response)
 
@@ -126,10 +128,11 @@ Return ONLY a raw JSON object matching this schema:
         return json.loads(text)
 
     async def simulate(self, req: SimulateCallRequest, practice: PracticeConfig = None,
-                       extra_context: str = None) -> CallAnalysis:
+                       extra_context: str = None, llm: tuple = None) -> CallAnalysis:
         """Run the simulation. Retries once on malformed LLM output.
         `practice` overrides the static default (fed from the DB per-call).
-        `extra_context` injects request-scoped context (e.g. real appointment slots)."""
+        `extra_context` injects request-scoped context (e.g. real appointment slots).
+        `llm` overrides the default (provider, model) pair — e.g. Anthropic Claude."""
         prompt = self._build_user_prompt(req, extra_context)
         last_error = None
         for attempt in range(2):
@@ -142,7 +145,7 @@ Return ONLY a raw JSON object matching this schema:
                     f"matching the schema. No markdown fences, no extra text."
                 )
             try:
-                raw = await self._call_llm(current_prompt, practice)
+                raw = await self._call_llm(current_prompt, practice, llm=llm)
                 data = self._extract_json(raw)
                 return CallAnalysis.model_validate(data)
             except (json.JSONDecodeError, ValueError, ValidationError) as e:
